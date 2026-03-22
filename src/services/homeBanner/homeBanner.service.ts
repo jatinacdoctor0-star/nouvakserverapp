@@ -2,63 +2,117 @@ import {
   HomeBanner,
   IHomeBanner,
 } from "../../models/homeBanner/homeBanner.model";
-import { SortOrder } from "mongoose";
+import mongoose, { SortOrder, FilterQuery } from "mongoose";
+
+export const VALID_DESTINATIONS = [
+  "COUPON",
+  "AD",
+  "HOME",
+  "PARTNER",
+  "HOW_IT_WORK",
+] as const;
+
+export const VALID_APP_TYPES = ["USER", "TECHNICIAN"] as const;
+
+export const VALID_MEDIA_TYPES = ["IMAGE", "VIDEO"] as const;
+
+export type Destination = (typeof VALID_DESTINATIONS)[number];
+export type AppType = (typeof VALID_APP_TYPES)[number];
+export type MediaType = (typeof VALID_MEDIA_TYPES)[number];
 
 interface SaveHomeBannerPayload {
-  imageUrl: string;
-  destination: "COUPON" | "AD";
+  appType: AppType;
+  mediaType: MediaType;
+  mediaUrl: string;
+  thumbnailUrl?: string;
+  destination: Destination;
   position: number;
-  data: string;
+  data?: string;
 }
+
+interface EditHomeBannerPayload {
+  appType?: AppType;
+  mediaType?: MediaType;
+  mediaUrl?: string;
+  thumbnailUrl?: string;
+  destination?: Destination;
+  position?: number;
+  data?: string;
+  isActive?: boolean;
+}
+
+export interface GetHomeBannerParams {
+  appType?: AppType;
+  destination?: Destination;
+  sortField?: "position" | "createdAt" | "updatedAt";
+  sortOrder?: SortOrder;
+}
+
+// ================== SERVICES ==================
 
 export const saveHomeBannerService = async (
   payload: SaveHomeBannerPayload,
 ): Promise<IHomeBanner> => {
-  const { imageUrl, destination, position, data } = payload;
-
-  const banner = new HomeBanner({
-    imageUrl,
-    destination,
-    position,
-    data,
-  });
-
+  const banner = new HomeBanner(payload);
   await banner.save();
   return banner;
 };
 
 export const editHomeBannerService = async (
   homeBannerId: string,
-  payload: {
-    imageUrl: string;
-    destination: "COUPON" | "AD";
-    position: number;
-    data: string;
-  },
+  payload: EditHomeBannerPayload,
 ): Promise<IHomeBanner | null> => {
-  const updatedHomeBanner = await HomeBanner.findByIdAndUpdate(
-    homeBannerId,
-    payload,
-    { new: true },
-  );
+  if (!mongoose.Types.ObjectId.isValid(homeBannerId)) {
+    throw new Error("Invalid banner ID");
+  }
 
-  return updatedHomeBanner;
+  return await HomeBanner.findByIdAndUpdate(
+    homeBannerId,
+    { $set: payload },
+    {
+      new: true,
+      runValidators: true,
+    },
+  );
 };
 
-export const getHomeBannerListService = async (
-  sortField: string,
-  sortOrder: SortOrder,
-): Promise<IHomeBanner[]> => {
+export const getHomeBannerListService = async ({
+  appType,
+  destination,
+  sortField = "position",
+  sortOrder = 1,
+}: GetHomeBannerParams): Promise<IHomeBanner[]> => {
+  const allowedSortFields = ["position", "createdAt", "updatedAt"] as const;
+
+  const finalSortField = allowedSortFields.includes(sortField)
+    ? sortField
+    : "position";
+
   const sortObj: Record<string, SortOrder> = {
-    [sortField]: sortOrder,
+    [finalSortField]: sortOrder,
   };
 
-  return await HomeBanner.find().sort(sortObj);
+  const filter: FilterQuery<IHomeBanner> = {
+    isActive: true,
+    ...(appType && { appType }),
+    ...(destination && { destination }),
+  };
+
+  const banners = await HomeBanner.find(filter)
+    .sort(sortObj)
+    .lean<IHomeBanner[]>();
+
+  return banners;
 };
 
 export const deleteHomeBannerService = async (
   bannerId: string,
 ): Promise<boolean> => {
-  const deleted = await HomeBanner.findByIdAndDelete(bannerId);
-  return !!deleted;
+  if (!mongoose.Types.ObjectId.isValid(bannerId)) {
+    throw new Error("Invalid banner ID");
+  }
+
+  const deletedBanner = await HomeBanner.findByIdAndDelete(bannerId);
+
+  return !!deletedBanner;
 };

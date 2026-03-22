@@ -1,30 +1,76 @@
-// controllers/homeBanner/homeBanner.controller.ts
-
 import { Request, Response } from "express";
 import {
   deleteHomeBannerService,
   editHomeBannerService,
   getHomeBannerListService,
+  GetHomeBannerParams,
   saveHomeBannerService,
+  VALID_APP_TYPES,
+  VALID_DESTINATIONS,
+  AppType,
+  Destination,
+  MediaType,
 } from "../../services/homeBanner/homeBanner.service";
+
+// ================== TYPES ==================
+
+type EditHomeBannerPayload = {
+  appType?: AppType;
+  mediaType?: MediaType;
+  mediaUrl?: string;
+  thumbnailUrl?: string;
+  destination?: Destination;
+  position?: number;
+  data?: string;
+  isActive?: boolean;
+};
+
+// ================== ADD ==================
 
 export const addHomeBanner = async (req: Request, res: Response) => {
   try {
-    const { imageUrl, destination, position, data } = req.body;
+    const {
+      appType,
+      mediaType,
+      mediaUrl,
+      thumbnailUrl,
+      destination,
+      position,
+      data,
+    } = req.body as {
+      appType?: AppType;
+      mediaType?: MediaType;
+      mediaUrl?: string;
+      thumbnailUrl?: string;
+      destination?: Destination;
+      position?: number;
+      data?: string;
+    };
 
-    // Basic validation
-    if (!imageUrl || !destination || !position) {
+    // ✅ Validation
+    if (
+      !appType ||
+      !VALID_APP_TYPES.includes(appType) ||
+      !mediaType ||
+      !mediaUrl ||
+      !destination ||
+      !VALID_DESTINATIONS.includes(destination) ||
+      position === undefined
+    ) {
       return res.status(400).json({
         success: false,
-        message: "Required fields are missing",
+        message: "Invalid or missing required fields",
       });
     }
 
     const result = await saveHomeBannerService({
-      imageUrl,
+      appType,
+      mediaType,
+      mediaUrl,
+      ...(thumbnailUrl && { thumbnailUrl }),
+      ...(data && { data }),
       destination,
       position,
-      data,
     });
 
     return res.status(201).json({
@@ -33,9 +79,16 @@ export const addHomeBanner = async (req: Request, res: Response) => {
       data: result,
     });
   } catch (error: unknown) {
-    // Safely extract error message
     const errMsg =
       error instanceof Error ? error.message : "Unexpected error occurred";
+
+    if (errMsg.includes("duplicate key")) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Banner already exists at this position for this appType & destination",
+      });
+    }
 
     return res.status(500).json({
       success: false,
@@ -45,25 +98,67 @@ export const addHomeBanner = async (req: Request, res: Response) => {
   }
 };
 
+// ================== EDIT ==================
+
 export const editHomeBanner = async (req: Request, res: Response) => {
   try {
-    const homeBannerId = req.params.homeBannerId;
-    const { imageUrl, destination, position, data } = req.body;
+    const { homeBannerId } = req.params;
 
-    // Basic validation to ensure required fields are provided (narrows types to string)
-    if (!homeBannerId || !imageUrl || !destination || !position) {
+    if (!homeBannerId) {
       return res.status(400).json({
         success: false,
-        message: "Required fields are missing",
+        message: "Home banner ID is required",
       });
     }
 
-    const updatedHomeBanner = await editHomeBannerService(homeBannerId, {
-      imageUrl,
+    const {
+      appType,
+      mediaType,
+      mediaUrl,
+      thumbnailUrl,
       destination,
       position,
       data,
-    });
+      isActive,
+    } = req.body as EditHomeBannerPayload;
+
+    // ✅ Validate enums if provided
+    if (appType && !VALID_APP_TYPES.includes(appType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appType",
+      });
+    }
+
+    if (destination && !VALID_DESTINATIONS.includes(destination)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid destination",
+      });
+    }
+
+    const payload: EditHomeBannerPayload = {
+      ...(appType && { appType }),
+      ...(mediaType && { mediaType }),
+      ...(mediaUrl && { mediaUrl }),
+      ...(thumbnailUrl && { thumbnailUrl }),
+      ...(destination && { destination }),
+      ...(position !== undefined && { position }),
+      ...(data !== undefined && { data }),
+      ...(isActive !== undefined && { isActive }),
+    };
+
+    if (Object.keys(payload).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "No fields provided for update",
+      });
+    }
+
+    const updatedHomeBanner = await editHomeBannerService(
+      homeBannerId,
+      payload,
+    );
 
     if (!updatedHomeBanner) {
       return res.status(404).json({
@@ -79,52 +174,101 @@ export const editHomeBanner = async (req: Request, res: Response) => {
       data: updatedHomeBanner,
     });
   } catch (error: unknown) {
-    console.error(error);
+    const errMsg =
+      error instanceof Error ? error.message : "Unexpected error occurred";
+
+    if (errMsg.includes("duplicate key")) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Banner already exists at this position for this appType & destination",
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Something went wrong",
-      error:
-        error instanceof Error ? error.message : "Unexpected error occurred",
+      error: errMsg,
     });
   }
 };
+
+// ================== GET LIST ==================
 
 export const getHomeBannerList = async (
   req: Request,
   res: Response,
 ): Promise<Response> => {
   try {
-    const query = req.query as unknown as {
+    const { sortby, orderby, appType, destination } = req.query as {
       sortby?: string;
       orderby?: string;
+      appType?: AppType;
+      destination?: string;
     };
 
-    const sortField = query?.sortby || "position";
-    const sortOrder = query?.orderby === "desc" ? -1 : 1;
+    const sortField: GetHomeBannerParams["sortField"] =
+      sortby === "createdAt" || sortby === "updatedAt" ? sortby : "position";
 
-    const banners = await getHomeBannerListService(sortField, sortOrder);
+    const sortOrder: 1 | -1 = orderby === "desc" ? -1 : 1;
+
+    if (appType && !VALID_APP_TYPES.includes(appType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appType",
+      });
+    }
+
+    let typedDestination: Destination | undefined;
+
+    if (destination) {
+      if (!VALID_DESTINATIONS.includes(destination as Destination)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid destination",
+        });
+      }
+      typedDestination = destination as Destination;
+    }
+
+    const payload: GetHomeBannerParams = {
+      sortField,
+      sortOrder,
+      ...(appType && { appType }),
+      ...(typedDestination && { destination: typedDestination }),
+    };
+
+    const banners = await getHomeBannerListService(payload);
 
     return res.status(200).json({
       success: true,
       data: banners,
     });
-  } catch (error) {
-    console.error("Error fetching home banner list:", error);
-
+  } catch (error: unknown) {
     return res.status(500).json({
       success: false,
       message: "An error occurred while fetching the home banner list.",
-      error: (error as Error).message,
+      error:
+        error instanceof Error ? error.message : "Unexpected error occurred",
     });
   }
 };
+
+// ================== DELETE ==================
 
 export const deleteHomeBanner = async (
   req: Request,
   res: Response,
 ): Promise<Response> => {
   try {
-    const { bannerId } = req.params as unknown as { bannerId: string };
+    const { bannerId } = req.params;
+
+    if (!bannerId) {
+      return res.status(400).json({
+        success: false,
+        message: "Banner ID is required",
+      });
+    }
 
     const isDeleted = await deleteHomeBannerService(bannerId);
 
@@ -140,12 +284,20 @@ export const deleteHomeBanner = async (
       message: "Home banner deleted successfully",
     });
   } catch (error: unknown) {
-    const err = error as Error;
+    const errMsg =
+      error instanceof Error ? error.message : "Unexpected error occurred";
+
+    if (errMsg.includes("Invalid banner ID")) {
+      return res.status(400).json({
+        success: false,
+        message: errMsg,
+      });
+    }
 
     return res.status(500).json({
       success: false,
       message: "Something went wrong",
-      error: err.message,
+      error: errMsg,
     });
   }
 };
