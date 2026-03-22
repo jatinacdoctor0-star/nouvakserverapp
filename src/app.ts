@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import adminRoutes from "./routes/admin/admin.routes";
 import technicianRoutes from "./routes/technician/technician.routes";
 import userRoutes from "./routes/user/user.routes";
+import homeRoutes from "./routes/home/home.routes";
 
 const app = express();
 
@@ -13,6 +14,6 @@ app.use(express.json());
 app.use(cookieParser());
 
 connectDB();
-app.use("/api/v1", adminRoutes, technicianRoutes, userRoutes);
+app.use("/api/v1", adminRoutes, technicianRoutes, userRoutes, homeRoutes);
 
 export default app;

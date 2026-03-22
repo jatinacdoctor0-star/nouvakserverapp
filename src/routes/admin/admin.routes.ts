@@ -78,6 +78,10 @@ import {
   errorCodeListSchema,
 } from "../../validators/brand/errorCode.validator";
 import { upload } from "../../middlewares/fileHandler/fileHandler";
+import {
+  createDashboardItem,
+  getDashboardItems,
+} from "../../controllers/dashboard/dashboard.controller";
 
 const router = Router();
 
@@ -550,5 +554,9 @@ router.get(
   authenticate,
   promoNotificationController.adminPromoNotificationList,
 );
+
+router.get("/admin/dashboard-items", getDashboardItems);
+
+router.post("/admin/dashboard-items", createDashboardItem);
 
 export default router;
