@@ -10,6 +10,7 @@ import {
   AppType,
   Destination,
   MediaType,
+  toggleBannerStatusService,
 } from "../../services/homeBanner/homeBanner.service";
 
 // ================== TYPES ==================
@@ -24,6 +25,10 @@ type EditHomeBannerPayload = {
   data?: string;
   isActive?: boolean;
 };
+
+interface ToggleBannerParams {
+  bannerId: string;
+}
 
 // ================== ADD ==================
 
@@ -298,6 +303,30 @@ export const deleteHomeBanner = async (
       success: false,
       message: "Something went wrong",
       error: errMsg,
+    });
+  }
+};
+
+export const toggleBannerStatusController = async (
+  req: Request<ToggleBannerParams>,
+  res: Response,
+): Promise<Response> => {
+  try {
+    const { bannerId } = req.params;
+
+    const updatedBanner = await toggleBannerStatusService(bannerId);
+
+    return res.status(200).json({
+      status: true,
+      message: "Banner status updated successfully",
+      data: updatedBanner,
+    });
+  } catch (error) {
+    console.error("Toggle Banner Error:", error);
+
+    return res.status(500).json({
+      status: false,
+      message: error instanceof Error ? error.message : "Something went wrong",
     });
   }
 };

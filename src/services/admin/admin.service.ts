@@ -1,6 +1,20 @@
 import Admin from "../../models/admin/admin.model";
 import * as otpService from "../admin/otp.service";
 import { IAdmin } from "../../models/admin/admin.model";
+import { getFolderPath } from "../../utils/common";
+import AWS from "aws-sdk";
+const s3 = new AWS.S3();
+
+export interface GeneratePresignedUrlPayload {
+  fileName: string;
+  fileType: string;
+  type: string;
+}
+
+export interface GeneratePresignedUrlResponse {
+  presignedUrl: string;
+  filePath: string;
+}
 
 export const createAdmin = async (countryCode: string, phoneNumber: string) => {
   phoneNumber = phoneNumber.trim();
@@ -66,4 +80,42 @@ export const deleteAdminById = async (id: string) => {
   const admin = await Admin.findByIdAndDelete(id);
   if (!admin) throw new Error("Admin not found");
   return admin;
+};
+
+export interface GeneratePresignedUrlPayload {
+  fileName: string;
+  fileType: string;
+  type: string;
+}
+
+export interface GeneratePresignedUrlResponse {
+  presignedUrl: string;
+  filePath: string;
+}
+
+export const generatePresignedUrlService = async (
+  payload: GeneratePresignedUrlPayload,
+): Promise<GeneratePresignedUrlResponse> => {
+  const { fileName, fileType, type } = payload;
+
+  const bucketName = process.env.BUCKET_NAME;
+
+  if (!bucketName) {
+    throw new Error("Bucket name is not configured");
+  }
+
+  const folderPath = getFolderPath(type);
+  const fullPath = `${folderPath}/${fileName}`;
+
+  const presignedUrl = await s3.getSignedUrlPromise("putObject", {
+    Bucket: bucketName,
+    Key: fullPath,
+    ContentType: fileType,
+    Expires: 600,
+  });
+
+  return {
+    presignedUrl,
+    filePath: fullPath,
+  };
 };

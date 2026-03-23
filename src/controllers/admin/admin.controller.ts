@@ -2,6 +2,12 @@ import { HTTP_CODE, MESSAGE, STATUS } from "../../constants/responseConstants";
 import * as adminService from "../../services/admin/admin.service";
 import { Request, Response } from "express";
 
+interface GenerateUrlQuery {
+  fileName?: string;
+  fileType?: string;
+  type?: string;
+}
+
 export const registerAdmin = async (req: Request, res: Response) => {
   try {
     const { countryCode, phoneNumber } = req.body;
@@ -146,6 +152,46 @@ export const deleteAdmin = async (req: Request, res: Response) => {
     res.status(HTTP_CODE.BAD_REQUEST).json({
       success: STATUS.FAIL,
       error: err instanceof Error ? err.message : String(err),
+    });
+  }
+};
+
+export const generatePresignedUrlController = async (
+  req: Request<
+    Record<string, never>,
+    unknown,
+    Record<string, never>,
+    GenerateUrlQuery
+  >,
+  res: Response,
+): Promise<Response> => {
+  try {
+    const { fileName, fileType, type } = req.query;
+
+    if (!fileName || !fileType || !type) {
+      return res.status(400).json({
+        status: false,
+        message: "fileName, fileType and type are required",
+      });
+    }
+
+    const result = await adminService.generatePresignedUrlService({
+      fileName: String(fileName),
+      fileType: String(fileType),
+      type: String(type),
+    });
+
+    return res.status(200).json({
+      status: true,
+      message: "Presigned URL generated successfully",
+      data: result,
+    });
+  } catch (error) {
+    console.error("Presigned URL Error:", error);
+
+    return res.status(500).json({
+      status: false,
+      message: error instanceof Error ? error.message : "Something went wrong",
     });
   }
 };
