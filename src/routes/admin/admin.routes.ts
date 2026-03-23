@@ -82,6 +82,7 @@ import {
   createDashboardItem,
   getDashboardItems,
 } from "../../controllers/dashboard/dashboard.controller";
+import { bannerValidator } from "../../validators/admin/home.validator";
 
 const router = Router();
 
@@ -558,5 +559,35 @@ router.get(
 router.get("/admin/dashboard-items", getDashboardItems);
 
 router.post("/admin/dashboard-items", createDashboardItem);
+
+router.get(
+  "/admin/generate-presigned-url",
+  adminController.generatePresignedUrlController,
+);
+
+// Home Banner
+router.post(
+  "/admin/home-banner/create",
+  bannerValidator,
+  homeBannerController.addHomeBanner,
+);
+
+router.post(
+  "/admin/home-banner/edit",
+  bannerValidator,
+  homeBannerController.editHomeBanner,
+);
+
+router.post(
+  "/admin/home-banner/manage/status/:bannerId",
+  homeBannerController.toggleBannerStatusController,
+);
+
+router.delete(
+  "/admin/home-banner/delete/:bannerId",
+  homeBannerController.deleteHomeBanner,
+);
+
+router.get("/admin/home-banner/list", homeBannerController.getHomeBannerList);
 
 export default router;

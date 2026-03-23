@@ -116,3 +116,29 @@ export const deleteHomeBannerService = async (
 
   return !!deletedBanner;
 };
+
+export const toggleBannerStatusService = async (
+  bannerId: string,
+): Promise<IHomeBanner> => {
+  if (!mongoose.Types.ObjectId.isValid(bannerId)) {
+    throw new Error("Invalid bannerId");
+  }
+
+  const updatedBanner = await HomeBanner.findByIdAndUpdate(
+    bannerId,
+    [
+      {
+        $set: {
+          isActive: { $not: "$isActive" },
+        },
+      },
+    ],
+    { new: true },
+  );
+
+  if (!updatedBanner) {
+    throw new Error("Banner not found");
+  }
+
+  return updatedBanner;
+};
