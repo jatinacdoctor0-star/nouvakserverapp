@@ -4,6 +4,8 @@ import {
 } from "../../models/homeBanner/homeBanner.model";
 import mongoose, { SortOrder, FilterQuery } from "mongoose";
 
+/* ================= CONSTANTS ================= */
+
 export const VALID_DESTINATIONS = [
   "COUPON",
   "AD",
@@ -19,6 +21,8 @@ export const VALID_MEDIA_TYPES = ["IMAGE", "VIDEO"] as const;
 export type Destination = (typeof VALID_DESTINATIONS)[number];
 export type AppType = (typeof VALID_APP_TYPES)[number];
 export type MediaType = (typeof VALID_MEDIA_TYPES)[number];
+
+/* ================= TYPES ================= */
 
 interface SaveHomeBannerPayload {
   appType: AppType;
@@ -48,7 +52,24 @@ export interface GetHomeBannerParams {
   sortOrder?: SortOrder;
 }
 
-// ================== SERVICES ==================
+export type HomeBannerPlain = {
+  _id: mongoose.Types.ObjectId;
+  appType: AppType;
+  mediaType: MediaType;
+  mediaUrl: string;
+  thumbnailUrl?: string;
+  destination: Destination;
+  position: number;
+  data?: string;
+  isActive: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+};
+
+/* Lean type (IMPORTANT) */
+type HomeBannerLean = Omit<IHomeBanner, keyof Document>;
+
+/* ================= SERVICES ================= */
 
 export const saveHomeBannerService = async (
   payload: SaveHomeBannerPayload,
@@ -66,7 +87,7 @@ export const editHomeBannerService = async (
     throw new Error("Invalid banner ID");
   }
 
-  return await HomeBanner.findByIdAndUpdate(
+  return HomeBanner.findByIdAndUpdate(
     homeBannerId,
     { $set: payload },
     {
@@ -81,7 +102,7 @@ export const getHomeBannerListService = async ({
   destination,
   sortField = "position",
   sortOrder = 1,
-}: GetHomeBannerParams): Promise<IHomeBanner[]> => {
+}: GetHomeBannerParams): Promise<HomeBannerPlain[]> => {
   const allowedSortFields = ["position", "createdAt", "updatedAt"] as const;
 
   const finalSortField = allowedSortFields.includes(sortField)
@@ -98,11 +119,9 @@ export const getHomeBannerListService = async ({
     ...(destination && { destination }),
   };
 
-  const banners = await HomeBanner.find(filter)
-    .sort(sortObj)
-    .lean<IHomeBanner[]>();
+  const banners = await HomeBanner.find(filter).sort(sortObj).lean().exec();
 
-  return banners;
+  return banners as unknown as HomeBannerPlain[];
 };
 
 export const deleteHomeBannerService = async (
@@ -124,21 +143,14 @@ export const toggleBannerStatusService = async (
     throw new Error("Invalid bannerId");
   }
 
-  const updatedBanner = await HomeBanner.findByIdAndUpdate(
-    bannerId,
-    [
-      {
-        $set: {
-          isActive: { $not: "$isActive" },
-        },
-      },
-    ],
-    { new: true },
-  );
+  const banner = await HomeBanner.findById(bannerId);
 
-  if (!updatedBanner) {
+  if (!banner) {
     throw new Error("Banner not found");
   }
 
-  return updatedBanner;
+  banner.isActive = !banner.isActive;
+  await banner.save();
+
+  return banner;
 };

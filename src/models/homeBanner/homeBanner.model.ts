@@ -61,9 +61,9 @@ const HomeBannerSchema = new Schema<IHomeBanner>(
   },
 );
 
-HomeBannerSchema.index(
-  { appType: 1, destination: 1, position: 1 },
-  { unique: true },
-);
+// HomeBannerSchema.index(
+//   { destination: 1, position: 1 },
+//   { unique: false },
+// );
 
 export const HomeBanner = model<IHomeBanner>("HomeBanner", HomeBannerSchema);

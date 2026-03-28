@@ -3,14 +3,15 @@ import {
   DashboardSectionResponse,
   getDashboardItemsService,
 } from "../dashboard/dashboard.service";
-import { IHomeBanner } from "../../models/homeBanner/homeBanner.model";
+
+import { HomeBannerPlain } from "../../types/homeBanner.types";
 
 // --------------------
 type AppType = "USER" | "TECHNICIAN";
 
 // --------------------
 interface HomeScreenResponse {
-  banners: IHomeBanner[]; // ✅ FIXED (NO any)
+  banners: HomeBannerPlain[];
   dashboard: DashboardSectionResponse[];
 }
 

@@ -1,5 +1,5 @@
 import moment from "moment";
-import { Booking } from "../../models/booking/booking.model";
+import Booking from "../../models/booking/booking.model";
 import Address, { IAddress } from "../../models/user/address.model";
 import { IService, Service } from "../../models/service/service.model";
 import User, { IUser } from "../../models/user/user.model";
@@ -105,66 +105,75 @@ export const createBooking = async (
     name,
   } = data;
 
-  // 1. Validate fields
+  // ---------------- VALIDATION ----------------
   if (!user_id) throw new Error("User ID is required");
   if (!name) throw new Error("Name is required for booking");
   if (!addressId) throw new Error("Address ID is required");
   if (!slot) throw new Error("Slot is required");
-  if (!date || isNaN(new Date(date).getTime())) throw new Error("Invalid date");
+  if (!date || isNaN(new Date(date).getTime())) {
+    throw new Error("Invalid date");
+  }
   if (amount === undefined || amount === null || isNaN(Number(amount))) {
     throw new Error("Invalid booking amount");
   }
 
-  // 2. Verify address
+  // ---------------- ADDRESS ----------------
   const address = await Address.findById(addressId);
   if (!address) throw new Error("Invalid Address ID");
 
-  // 3. Generate booking ID
+  // ---------------- BOOKING ID ----------------
   const formattedDate = moment().format("DDMMYYYY");
   const countTotalBooking = await Booking.countDocuments();
+
   const bookingId = `ACDOCBK${formattedDate}-${countTotalBooking + 1}`;
 
-  // 4. Prepare order items
-  const orderItems: {
-    item: string;
-    quantity: string;
-    price: number;
-  }[] = [];
+  // ---------------- ORDER ITEMS (OPTIMIZED) ----------------
+  const services = await Service.find({
+    _id: { $in: serviceDetails.map((s) => s.service_id) },
+  })
+    .select("_id name")
+    .lean<{ _id: Types.ObjectId; name: string }[]>();
 
-  for (const item of serviceDetails) {
-    const findService = await Service.findById(item.service_id).select("name");
-    if (!findService) continue;
+  const serviceMap = new Map(services.map((s) => [s._id.toString(), s.name]));
 
-    orderItems.push({
-      item: `${findService.name} ${item.acType || ""}`.trim(),
-      quantity: item.quantity,
-      price: 0,
-    });
-  }
+  const orderItems = serviceDetails.map((item) => ({
+    item: `${serviceMap.get(item.service_id.toString()) || ""} ${item.acType || ""}`.trim(),
+    quantity: item.quantity,
+    price: 0,
+  }));
 
-  // 5. Create booking
+  // ---------------- CREATE BOOKING ----------------
   const booking = new Booking({
     user_id,
-    bookingId,
+    bookingId, // ALWAYS PRESENT
     serviceDetails,
     addressDetails: address,
     slot,
     date: new Date(date),
-    amount: amount.toString(),
+    amount: Types.Decimal128.fromString(String(amount)), // ✅ FIX
     order_id: order_id || "",
     orderItems,
   });
 
   const savedBooking = await booking.save();
 
-  // 6. Send notification
+  // ---------------- SAFETY CHECK ----------------
+  if (!savedBooking.bookingId) {
+    throw new Error("BookingId not generated");
+  }
+
+  // ---------------- NOTIFICATION ----------------
   const user = await User.findById(user_id).select("deviceToken name");
+
   if (user) {
-    if (!user.name) await User.updateOne({ _id: user_id }, { name });
+    if (!user.name) {
+      await User.updateOne({ _id: user_id }, { name });
+    }
 
     if (user.deviceToken) {
       const title = "Booking";
       const body = "Your booking has been successfully created!";
+
       await sendPushNotification(user.deviceToken, title, body);
 
       await Notification.create({
@@ -174,10 +183,10 @@ export const createBooking = async (
     }
   }
 
-  // 7. return only the necessary booking details
+  // ---------------- RESPONSE ----------------
   return {
     _id: savedBooking._id as Types.ObjectId,
-    bookingId: savedBooking.bookingId,
+    bookingId: savedBooking.bookingId, // ✅ now safe
     user_id: savedBooking.user_id,
     slot: savedBooking.slot,
     date: savedBooking.date,
@@ -276,17 +285,35 @@ export const updateBooking = async ({
   amount,
 }: IEditBookingParams) => {
   // Check if booking exists
-  const existingBooking = await Booking.findById(new Types.ObjectId(bookingId));
+  const existingBooking = await Booking.findById(
+    new Types.ObjectId(bookingId)
+  );
   if (!existingBooking) return null;
 
-  // Check if address exists
-  const address = await Address.findById(addressId);
+  // Use lean() → avoids Document issues
+  const address = await Address.findById(addressId).lean();
   if (!address) throw new Error("Invalid address ID");
 
-  // Update booking fields
-  existingBooking.serviceDetails =
-    serviceDetails || existingBooking.serviceDetails;
-  existingBooking.addressDetails = [address];
+  // Fix serviceDetails typing
+  if (serviceDetails) {
+    existingBooking.serviceDetails = serviceDetails.map((item) => ({
+      ...item,
+      services: Array.isArray(item.services)
+        ? item.services.map((s) =>
+            typeof s === "object" && s !== null
+              ? (s as Record<string, unknown>)
+              : {}
+          )
+        : [],
+    }));
+  }
+
+  // Fix addressDetails (no TS error)
+  existingBooking.addressDetails = [
+    address as unknown as Record<string, unknown>,
+  ];
+
+  // Other fields
   existingBooking.slot = slot;
   existingBooking.date = new Date(date);
   existingBooking.amount = new Types.Decimal128(amount.toString());

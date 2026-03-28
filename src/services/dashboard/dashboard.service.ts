@@ -62,7 +62,7 @@ export const getDashboardItemsService = async ({
 export const createDashboardItemService = async (payload: {
   name: string;
   iconUrl: string;
-  section: "QUICK_SERVICES" | "BOOKING" | "OTHER";
+  section: "QUICK_SERVICES" | "BOOKING" | "OTHER" | "REQUEST";
   sectionTitle?: string;
   appType: AppType;
   position: number;

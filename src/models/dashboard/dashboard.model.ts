@@ -5,7 +5,7 @@ export interface IDashboardItem extends Document {
   iconUrl: string;
 
   // grouping (IMPORTANT)
-  section: "QUICK_SERVICES" | "BOOKING" | "OTHER";
+  section: "QUICK_SERVICES" | "BOOKING" | "OTHER" | "REQUEST"; // NEW: added REQUEST section for future use
 
   // optional UI title (for section heading)
   sectionTitle?: string;
@@ -35,7 +35,7 @@ const DashboardItemSchema = new Schema<IDashboardItem>(
     // NEW: section
     section: {
       type: String,
-      enum: ["QUICK_SERVICES", "BOOKING", "OTHER"],
+      enum: ["QUICK_SERVICES", "BOOKING", "OTHER", "REQUEST"],
       required: true,
     },
 

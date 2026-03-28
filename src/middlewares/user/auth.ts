@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
 
 // Define your JWT payload type
-interface AuthPayload extends JwtPayload {
+export interface AuthPayload extends JwtPayload {
   id: string;
   role: string;
 }
