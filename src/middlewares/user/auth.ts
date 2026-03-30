@@ -23,6 +23,7 @@ export const authenticate = (
   next: NextFunction,
 ) => {
   const authHeader = req.headers["authorization"];
+  console.log("Auth Header:", authHeader);
   const token = authHeader && authHeader.split(" ")[1];
 
   if (!token) {

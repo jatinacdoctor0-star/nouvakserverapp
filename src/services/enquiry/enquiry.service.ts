@@ -2,50 +2,57 @@ import moment from "moment";
 import { Types, FilterQuery } from "mongoose";
 
 import { ICreateEnquiryPayload, IUserContext } from "../../types/enquiry.types";
-
 import Address from "../../models/user/address.model";
 import Enquiry from "../../models/enquiry/enquiry.model";
 import { Service } from "../../models/service/service.model";
-import Booking from "../../models/booking/booking.model";
+import { Booking } from "../../models/booking/booking.model";
 import User from "../../models/user/user.model";
 import { Notification } from "../../models/notification/notification.model";
-import { CopperPipingEnquiry } from "../../models/enquiry/copperpiping.model";
 
 import { handleOldAcEnquiry } from "../../utils/oldAc";
 import { sendPushNotification } from "../../utils/notification";
+import { BookingDocument } from "../../types/booking.types";
 
 /* ================= TYPES ================= */
 
 interface IServiceLean {
   _id: Types.ObjectId;
   name: string;
+  price?: number;
+  category?: "AC" | "Boiler" | "Heat Pump";
 }
 
-interface IBookingDoc {
-  _id: Types.ObjectId;
+interface IServiceItem {
+  serviceId: Types.ObjectId;
+
+  name: string;
+
+  serviceType: "Sterilization" | "Repair" | "Installation";
+
+  quantity: number;
+
+  unitPrice: Types.Decimal128;
+  totalPrice: Types.Decimal128;
+
+  attributes: {
+    type: "AC" | "Boiler" | "Heat Pump";
+    subType?: string;
+    variant?: string;
+  };
 }
 
-interface IEnquiryDetails {
-  serviceDetails: {
-    service_id: Types.ObjectId;
-    items: {
-      acType: string;
-      quantity: number;
-    }[];
-  }[];
-}
+interface IServiceInput {
+  serviceId: Types.ObjectId | string;
 
-interface IEnquiryDoc {
-  _id: Types.ObjectId;
-  bookingId?: Types.ObjectId;
-  details?: IEnquiryDetails;
-  status?: string;
-  noOfAc?: number;
-  save: () => Promise<IEnquiryDoc>;
-}
+  serviceType?: "Sterilization" | "Repair" | "Installation";
 
-interface ICopperPiping {
-  _id: Types.ObjectId;
+  quantity?: number;
+
+  attributes?: {
+    type?: "AC" | "Boiler" | "Heat Pump";
+    subType?: string;
+    variant?: string;
+  };
 }
 
 interface IGetEnquiryServiceInput {
@@ -57,6 +64,14 @@ interface IGetEnquiryServiceInput {
   sortOrder: 1 | -1;
 }
 
+interface IEnquiryDoc {
+  _id: Types.ObjectId;
+  user_id: Types.ObjectId;
+  status: string;
+  subType: string;
+  type: string;
+  enquiryId: string;
+}
 /* ================= CREATE ENQUIRY ================= */
 
 export const createEnquiryService = async (
@@ -70,21 +85,20 @@ export const createEnquiryService = async (
     slot,
     date,
     oldAcDetails,
-    name,
     subType,
-    copperPipingDetails,
     serviceDetails,
-    amount,
     order_id,
   } = body;
 
   const user_id = user?._id;
 
   if (!user_id) throw new Error("USER_ID_REQUIRED");
-  if (!name) throw new Error("NAME_REQUIRED");
   if (!addressId) throw new Error("ADDRESS_REQUIRED");
   if (!slot) throw new Error("SLOT_REQUIRED");
-  if (!date || isNaN(new Date(date).getTime())) throw new Error("INVALID_DATE");
+
+  if (!date || isNaN(new Date(date).getTime())) {
+    throw new Error("INVALID_DATE");
+  }
 
   const address = await Address.findById(addressId).lean();
   if (!address) throw new Error("INVALID_ADDRESS");
@@ -92,7 +106,7 @@ export const createEnquiryService = async (
   const countTotalEnquiry = await Enquiry.countDocuments();
   const enquiryId = `ACDEQ${formattedDate}-${countTotalEnquiry + 1}`;
 
-  const newEnquiry = (await Enquiry.create({
+  const newEnquiry = await Enquiry.create({
     user_id,
     enquiryId,
     addressDetails: address,
@@ -103,112 +117,135 @@ export const createEnquiryService = async (
     type: "QUOTE_REQUEST",
     subType,
     status: "REQUESTED",
-  })) as IEnquiryDoc;
+  });
 
   /* -------- OLD AC -------- */
   let oldAcDoc: Record<string, unknown> | null = null;
 
   if (subType === "OLD_AC") {
-    if (!Array.isArray(oldAcDetails) || oldAcDetails.length === 0) {
+    if (!Array.isArray(oldAcDetails) || !oldAcDetails.length) {
       throw new Error("OLD_AC_DETAILS_REQUIRED");
     }
 
     const result = await handleOldAcEnquiry({
-      enquiryId: newEnquiry._id,
+      enquiryId: newEnquiry._id as Types.ObjectId,
       oldAcDetails,
     });
 
-    oldAcDoc = result.oldAcDoc.toObject() as unknown as Record<string, unknown>;
+    oldAcDoc = result.oldAcDoc.toObject();
     newEnquiry.noOfAc = result.noOfAc;
     await newEnquiry.save();
   }
 
-  /* -------- COPPER -------- */
-  let copperPipingData: ICopperPiping | null = null;
-
-  if (subType === "COPPER_PIPING") {
-    if (!copperPipingDetails) {
-      throw new Error("COPPER_DETAILS_REQUIRED");
-    }
-
-    copperPipingData = (await CopperPipingEnquiry.create({
-      enquiryId: newEnquiry._id,
-      propertyType: copperPipingDetails.propertyType,
-      acTypes: copperPipingDetails.acTypes,
-      outdoorUnitLocation: copperPipingDetails.outdoorUnitLocation,
-      pipeLength: copperPipingDetails.pipeLength,
-      additionalNotes: copperPipingDetails.additionalNotes,
-      images: copperPipingDetails.images,
-    })) as ICopperPiping;
-  }
-
   /* -------- BOOKING -------- */
-  let bookingData: IBookingDoc | null = null;
+  let bookingData: BookingDocument | null = null;
 
   if (subType === "BOOKING") {
     if (!serviceDetails?.length) {
       throw new Error("SERVICE_DETAILS_REQUIRED");
     }
 
-    if (amount === undefined || isNaN(Number(amount))) {
-      throw new Error("INVALID_AMOUNT");
+    const serviceIds = serviceDetails.map((s) =>
+      typeof s.service_id === "string"
+        ? new Types.ObjectId(s.service_id)
+        : s.service_id,
+    );
+
+    const servicesFromDB = await Service.find({
+      _id: { $in: serviceIds },
+    })
+      .select("name price category")
+      .lean<IServiceLean[]>();
+
+    const serviceMap = new Map(
+      servicesFromDB.map((s) => [s._id.toString(), s]),
+    );
+
+    const categoryMap = new Map<string, IServiceItem[]>();
+    let itemTotal = 0;
+
+    for (const item of serviceDetails) {
+      const service = serviceMap.get(item.service_id.toString());
+      if (!service) continue;
+
+      const quantity = Math.max(1, Number(item.quantity ?? 1));
+      const unitPrice = Number(service.price ?? 0);
+      const totalPrice = unitPrice * quantity;
+
+      itemTotal += totalPrice;
+
+      const category = service.category || "AC";
+
+      if (!categoryMap.has(category)) {
+        categoryMap.set(category, []);
+      }
+
+      const validServiceTypes = ["Repair", "Installation", "Sterilization"];
+
+      const serviceType: "Sterilization" | "Repair" | "Installation" =
+        validServiceTypes.includes(item.serviceType as string)
+          ? (item.serviceType as "Sterilization" | "Repair" | "Installation")
+          : "Repair";
+
+      categoryMap.get(category)!.push({
+        serviceId: service._id,
+        name: service.name,
+        serviceType,
+
+        quantity,
+
+        unitPrice: Types.Decimal128.fromString(unitPrice.toString()),
+        totalPrice: Types.Decimal128.fromString(totalPrice.toString()),
+        attributes: {
+          type: category,
+          subType: item.attributes?.subType || "",
+          variant: item.attributes?.variant || "",
+        },
+      });
     }
 
-    newEnquiry.details = {
-      serviceDetails: serviceDetails.map((service) => ({
-        service_id: new Types.ObjectId(service.service_id),
-        items: [
-          {
-            acType: service.acType || "",
-            quantity: service.quantity || 1,
-          },
-        ],
-      })),
-    };
+    const services = Array.from(categoryMap.entries()).map(
+      ([category, items]) => ({
+        category,
+        items,
+      }),
+    );
 
-    newEnquiry.status = "BOOKING_CREATED";
-    await newEnquiry.save();
+    /* -------- PRICING (UK VAT) -------- */
+    const discount = 0;
+    const vatRate = 20;
+
+    const taxableAmount = itemTotal - discount;
+    const vatAmount = (taxableAmount * vatRate) / 100;
+    const grandTotal = taxableAmount + vatAmount;
 
     const bookingId = `ACDOCBK${Date.now()}`;
 
-    const serviceIds = serviceDetails.map(
-      (s) => new Types.ObjectId(s.service_id),
-    );
-
-    const services = await Service.find({
-      _id: { $in: serviceIds },
-    })
-      .select("name")
-      .lean<IServiceLean[]>();
-
-    const serviceMap = new Map(services.map((s) => [s._id.toString(), s.name]));
-
-    const orderItems = serviceDetails.map((item) => ({
-      item: `${serviceMap.get(item.service_id.toString()) || ""} ${
-        item.acType || ""
-      }`.trim(),
-      quantity: item.quantity ?? 1,
-      price: 0,
-    }));
-
-    const istDate = new Date(date).toLocaleDateString("en-CA", {
-      timeZone: "Asia/Kolkata",
-    });
-
-    bookingData = (await Booking.create({
+    bookingData = await Booking.create({
       user_id,
       bookingId,
-      serviceDetails,
-      addressDetails: address,
+      services,
+      address,
       slot,
-      date: new Date(istDate),
-      amount: amount.toString(),
+      date: new Date(date),
+
+      itemTotal: Types.Decimal128.fromString(itemTotal.toString()),
+      discount: Types.Decimal128.fromString(discount.toString()),
+
+      tax: {
+        vatRate,
+        vatAmount: Types.Decimal128.fromString(vatAmount.toString()),
+      },
+
+      grandTotal: Types.Decimal128.fromString(grandTotal.toString()),
+
       order_id: order_id || "",
-      orderItems,
       enquiryId: newEnquiry._id,
-    })) as IBookingDoc;
+    });
 
     newEnquiry.bookingId = bookingData._id;
+    newEnquiry.status = "BOOKING_CREATED";
+
     await newEnquiry.save();
   }
 
@@ -218,21 +255,20 @@ export const createEnquiryService = async (
   if (userData?.deviceToken) {
     await sendPushNotification(
       userData.deviceToken,
-      "Enquiry Created",
-      "Your request has been created successfully.",
+      "Booking Created",
+      "Your service booking has been created successfully.",
     );
 
     await Notification.create({
       userId: user_id,
-      title: "Enquiry Created",
-      text: "Your request has been created successfully.",
+      title: "Booking Created",
+      text: "Your service booking has been created successfully.",
     });
   }
 
   return {
     enquiry: newEnquiry,
     oldAcDetails: oldAcDoc,
-    copperPipingDetails: copperPipingData,
     bookingDetails: bookingData,
   };
 };
@@ -249,7 +285,7 @@ export const getEnquiriesByUserService = async ({
 }: IGetEnquiryServiceInput) => {
   const offset = (page - 1) * limit;
 
-  const matchQuery: FilterQuery<typeof Enquiry> = {
+  const matchQuery: FilterQuery<IEnquiryDoc> = {
     user_id: new Types.ObjectId(userId),
     type: { $ne: "BOOKING" },
   };
@@ -263,7 +299,7 @@ export const getEnquiriesByUserService = async ({
     ];
   }
 
-  const enquiries = await Enquiry.aggregate([
+  const enquiries = await Enquiry.aggregate<IEnquiryDoc>([
     { $match: matchQuery },
     { $sort: { [sortField]: sortOrder } },
     { $skip: offset },
@@ -286,7 +322,7 @@ export const getEnquiriesByUserService = async ({
 export const getEnquiryByIdService = async (enquiryId: string) => {
   const enquiryObjectId = new Types.ObjectId(enquiryId);
 
-  const enquiry = await Enquiry.aggregate([
+  const enquiry = await Enquiry.aggregate<IEnquiryDoc>([
     { $match: { _id: enquiryObjectId } },
   ]);
 

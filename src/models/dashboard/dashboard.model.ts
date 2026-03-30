@@ -1,13 +1,10 @@
-import { Schema, model, Document } from "mongoose";
+import { Schema, model, Document, Types } from "mongoose";
 
 export interface IDashboardItem extends Document {
   name: string;
   iconUrl: string;
 
-  // grouping (IMPORTANT)
-  section: "QUICK_SERVICES" | "BOOKING" | "OTHER" | "REQUEST"; // NEW: added REQUEST section for future use
-
-  // optional UI title (for section heading)
+  section: "QUICK_SERVICES" | "BOOKING" | "OTHER" | "REQUEST";
   sectionTitle?: string;
 
   appType: "USER" | "TECHNICIAN";
@@ -15,9 +12,13 @@ export interface IDashboardItem extends Document {
 
   isActive: boolean;
 
-  // optional future use
-  actionType?: "NAVIGATE" | "API";
+  serviceId?: Types.ObjectId;
+
+  actionType?: "SERVICE" | "NAVIGATE" | "API";
   actionValue?: string;
+
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const DashboardItemSchema = new Schema<IDashboardItem>(
@@ -27,19 +28,19 @@ const DashboardItemSchema = new Schema<IDashboardItem>(
       required: true,
       trim: true,
     },
+
     iconUrl: {
       type: String,
       required: true,
     },
 
-    // NEW: section
     section: {
       type: String,
       enum: ["QUICK_SERVICES", "BOOKING", "OTHER", "REQUEST"],
       required: true,
+      index: true, 
     },
 
-    //  NEW: section title (optional)
     sectionTitle: {
       type: String,
       trim: true,
@@ -49,11 +50,13 @@ const DashboardItemSchema = new Schema<IDashboardItem>(
       type: String,
       enum: ["USER", "TECHNICIAN"],
       required: true,
+      index: true,
     },
 
     position: {
       type: Number,
       required: true,
+      default: 0,
     },
 
     isActive: {
@@ -61,11 +64,16 @@ const DashboardItemSchema = new Schema<IDashboardItem>(
       default: true,
     },
 
-    // future ready
+    serviceId: {
+      type: Schema.Types.ObjectId,
+      ref: "Service",
+    },
+
     actionType: {
       type: String,
-      enum: ["NAVIGATE", "API"],
+      enum: ["SERVICE", "NAVIGATE", "API"],
     },
+
     actionValue: {
       type: String,
     },

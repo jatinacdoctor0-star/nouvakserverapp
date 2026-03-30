@@ -22,7 +22,18 @@ export interface IOldAcDetails {
   tonnage?: number;
   images?: string[];
 }
+ interface IServiceInput {
+  service_id: Types.ObjectId | string;
 
+  serviceType?: "Sterilization" | "Repair" | "Installation"; // ✅ MUST EXIST
+
+  quantity?: number;
+
+  attributes?: {
+    subType?: string;
+    variant?: string;
+  };
+}
 export interface ICreateEnquiryPayload {
   addressId: Types.ObjectId | string;
   slot: string;
@@ -34,7 +45,7 @@ export interface ICreateEnquiryPayload {
   oldAcDetails?: IOldAcDetails;
   copperPipingDetails?: ICopperPipingDetails;
 
-  serviceDetails?: IServiceItem[];
+  serviceDetails: IServiceInput[]; //MUST BE THIS
   amount?: number;
   order_id?: string;
 }

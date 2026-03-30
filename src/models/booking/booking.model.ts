@@ -1,158 +1,96 @@
-import { Schema, model, Document, Types } from "mongoose";
+import { Schema, model, Types } from "mongoose";
+import { IBooking } from "../../types/booking.types";
 
-/**
- * SERVICE DETAIL
- */
-export interface IServiceDetail {
-  service_id: Types.ObjectId;
-  serviceType?: string;
-  quantity?: string;
-  acType?: string;
-  place?: string;
-  otherService?: string;
-  comment?: string;
-  services?: Record<string, unknown>[]; // ✅ fixed
-}
-
-/**
- * ORDER ITEM
- */
-export interface IOrderItem {
-  item?: string;
-  quantity?: string;
-  price?: Types.Decimal128;
-}
-
-/**
- * TAX
- */
-export interface ITax {
-  gst?: number;
-  cgst?: number;
-  sgst?: number;
-
-  taxableAmount?: Types.Decimal128;
-  cgstAmount?: Types.Decimal128;
-  sgstAmount?: Types.Decimal128;
-  totalTax?: Types.Decimal128;
-}
-
-/**
- * BOOKING DOCUMENT
- */
-export interface IBooking extends Document {
-  user_id: Types.ObjectId;
-  bookingId?: string;
-  invoiceId?: string;
-
-  serviceDetails: IServiceDetail[];
-
-  addressDetails: Record<string, unknown>[]; // ✅ fixed
-  couponDetails?: Record<string, unknown>; // ✅ fixed
-
-  slot: "FIRST_HALF" | "SECOND_HALF";
-
-  enquiryId?: Types.ObjectId;
-
-  date: Date;
-
-  status:
-    | "BOOKED"
-    | "ASSIGNMENT_PENDING"
-    | "TECHNICIAN_ASSIGNED"
-    | "PAYMENT_PENDING"
-    | "PAID"
-    | "IN_PROGRESS"
-    | "JOB_PENDING"
-    | "COMPLETE"
-    | "CANCELLED";
-
-  amount: Types.Decimal128;
-
-  order_id?: string;
-
-  assigned_to?: Types.ObjectId;
-
-  orderItems?: IOrderItem[];
-
-  tax?: ITax;
-
-  grandTotal?: Types.Decimal128;
-
-  originalTotal?: string;
-  isCouponApply?: string;
-  discountAmount?: string;
-  discountedTotal?: string;
-  discount?: string;
-
-  invoiceUrl?: string;
-
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-const serviceDetailSchema = new Schema<IServiceDetail>(
-  {
-    service_id: {
-      type: Schema.Types.ObjectId,
-      ref: "Service",
-      required: true,
-    },
-    serviceType: { type: String },
-    quantity: { type: String },
-    acType: { type: String, default: "" },
-    place: { type: String, default: "" },
-    otherService: { type: String, default: "" },
-    comment: { type: String, default: "" },
-
-    services: {
-      type: [Schema.Types.Mixed],
-      default: [],
-    },
-  },
-  { _id: false },
-);
-
-/**
- * SCHEMA
- */
 const bookingSchema = new Schema<IBooking>(
   {
     user_id: {
       type: Schema.Types.ObjectId,
-      ref: "User",
       required: true,
     },
 
-    bookingId: { type: String },
-    invoiceId: { type: String },
-
-    serviceDetails: {
-      type: [serviceDetailSchema],
-      default: [],
+    bookingId: {
+      type: String,
+      required: true,
+      unique: true,
     },
 
-    //  FIXED
-    addressDetails: {
-      type: [Schema.Types.Mixed] as unknown as Record<string, unknown>[],
-      default: [],
+    // SERVICES
+    services: [
+      {
+        category: {
+          type: String,
+          enum: ["AC", "Boiler", "Heat Pump"],
+          required: true,
+        },
+
+        items: [
+          {
+            serviceId: {
+              type: Types.ObjectId,
+                ref: "Service",
+
+            },
+
+            name: {
+              type: String,
+              required: true,
+            },
+
+            // Service Type (NEW)
+            serviceType: {
+              type: String,
+              enum: ["Sterilization", "Repair", "Installation"],
+              required: true,
+            },
+
+            quantity: {
+              type: Number,
+              required: true,
+              default: 1,
+              min: 1,
+            },
+
+            unitPrice: {
+              type: Schema.Types.Decimal128,
+              required: true,
+              default: 0,
+            },
+
+            totalPrice: {
+              type: Schema.Types.Decimal128,
+              required: true,
+              default: 0,
+            },
+
+            // Flexible attributes
+            attributes: {
+              type: {
+                type: String, // AC / Boiler / Heat Pump
+                required: true,
+              },
+              subType: {
+                type: String, // Split / Window / Combi / Air Source
+              },
+              variant: {
+                type: String, // Wall Mount / Floor Mount / Central
+              },
+            },
+          },
+        ],
+      },
+    ],
+
+    // ADDRESS
+    address: {
+      type: Object,
+      required: true,
     },
 
-    //  FIXED
-    couponDetails: {
-      type: Schema.Types.Mixed,
-      default: {},
-    },
-
+    // SLOT
     slot: {
       type: String,
-      enum: ["FIRST_HALF", "SECOND_HALF"],
+      enum: ["FIRST_HALF", "SECOND_HALF", "FULL_DAY"],
       required: true,
-    },
-
-    enquiryId: {
-      type: Schema.Types.ObjectId,
-      ref: "Enquiry",
     },
 
     date: {
@@ -160,74 +98,95 @@ const bookingSchema = new Schema<IBooking>(
       required: true,
     },
 
-    status: {
-      type: String,
-      enum: [
-        "BOOKED",
-        "ASSIGNMENT_PENDING",
-        "TECHNICIAN_ASSIGNED",
-        "PAYMENT_PENDING",
-        "PAID",
-        "IN_PROGRESS",
-        "JOB_PENDING",
-        "COMPLETE",
-        "CANCELLED",
-      ],
-      default: "BOOKED",
-      required: true,
-    },
-
-    amount: {
+    // PRICING
+    itemTotal: {
       type: Schema.Types.Decimal128,
-      required: true,
+      default: 0,
     },
 
-    order_id: { type: String, default: "" },
-
-    assigned_to: {
-      type: Schema.Types.ObjectId,
-      ref: "Technician",
+    discount: {
+      type: Schema.Types.Decimal128,
+      default: 0,
     },
 
-    orderItems: [
-      {
-        item: { type: String },
-        quantity: { type: String },
-        price: { type: Schema.Types.Decimal128 },
-      },
-    ],
-
+    // 🇬🇧 VAT (UK TAX)
     tax: {
-      gst: { type: Number },
-      cgst: { type: Number },
-      sgst: { type: Number },
-
-      taxableAmount: { type: Schema.Types.Decimal128 },
-      cgstAmount: { type: Schema.Types.Decimal128 },
-      sgstAmount: { type: Schema.Types.Decimal128 },
-      totalTax: { type: Schema.Types.Decimal128 },
+      vatRate: {
+        type: Number,
+        default: 20,
+      },
+      vatAmount: {
+        type: Schema.Types.Decimal128,
+        default: 0,
+      },
     },
 
     grandTotal: {
       type: Schema.Types.Decimal128,
+      default: 0,
     },
 
-    originalTotal: { type: String, default: "" },
-    isCouponApply: { type: String, default: "2" },
-    discountAmount: { type: String, default: "" },
-    discountedTotal: { type: String, default: "" },
-    discount: { type: String, default: "" },
+    currency: {
+      type: String,
+      default: "GBP",
+    },
 
-    invoiceUrl: { type: String },
+    // ORDER
+    order_id: {
+      type: String,
+    },
+
+    enquiryId: {
+      type: Schema.Types.ObjectId,
+      required: true,
+    },
+
+    //  STATUS
+    status: {
+      type: String,
+      enum: ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"],
+      default: "PENDING",
+    },
+
+    // TECHNICIAN
+    assigned_to: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+    },
+
+    // INVOICE
+    invoiceUrl: String,
+    invoiceId: String,
   },
-  {
-    timestamps: true,
-  },
+  { timestamps: true }
 );
 
-/**
- * MODEL
- */
-const Booking = model<IBooking>("Booking", bookingSchema);
+bookingSchema.pre("save", function (next) {
+  let itemTotal = 0;
 
-export default Booking;
+  this.services.forEach((service: any) => {
+    service.items.forEach((item: any) => {
+      const qty = Number(item.quantity);
+      const price = Number(item.unitPrice);
+
+      const total = qty * price;
+
+      item.totalPrice = Types.Decimal128.fromString(total.toString());
+      itemTotal += total;
+    });
+  });
+
+  const discount = Number(this.discount || 0);
+  const vatRate = Number(this.tax?.vatRate || 0);
+
+  const taxable = itemTotal - discount;
+  const vatAmount = (taxable * vatRate) / 100;
+
+  this.itemTotal = Types.Decimal128.fromString(itemTotal.toString());
+  this.tax.vatAmount = Types.Decimal128.fromString(vatAmount.toString());
+  this.grandTotal = Types.Decimal128.fromString((taxable + vatAmount).toString());
+
+  next();
+});
+
+export const Booking = model<IBooking>("Booking", bookingSchema);

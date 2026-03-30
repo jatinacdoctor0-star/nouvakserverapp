@@ -2,6 +2,9 @@ import { Schema, model, Document } from "mongoose";
 
 export enum ServiceCategory {
   BASIC = "BASIC",
+  STERILIZATION = "STERILIZATION",
+  REPAIR = "REPAIR",
+  INSTALLATION = "INSTALLATION",
   GAS_CHG = "GAS_CHG",
   COPPER_PIPING = "COPPER_PIPING",
   AMC = "AMC",
@@ -26,6 +29,7 @@ export interface IService extends Document {
   key?: string;
   position: number;
   createdAt?: Date;
+  unitPrice: Schema.Types.Decimal128;
   updatedAt?: Date;
 }
 
@@ -52,6 +56,8 @@ const serviceSchema = new Schema<IService>(
       enum: Object.values(ServiceCategory),
       required: true,
     },
+    unitPrice: { type: Schema.Types.Decimal128, required: true, default: 0 },
+
     key: { type: String },
     position: { type: Number, default: -1 },
   },

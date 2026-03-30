@@ -21,39 +21,63 @@ export interface DashboardSectionResponse {
 
 // --------------------
 // GET DASHBOARD (GROUPED)
-// --------------------
 export const getDashboardItemsService = async ({
   appType,
 }: GetDashboardParams): Promise<DashboardSectionResponse[]> => {
-  const filter: FilterQuery<IDashboardItem> = {
-    isActive: true,
-    ...(appType && { appType }),
-  };
+  const matchStage: any = { isActive: true };
+  if (appType) matchStage.appType = appType;
 
-  const items = await DashboardItem.find(filter)
-    .sort({ position: 1 })
-    .lean<IDashboardItem[]>();
+  const aggregation = await DashboardItem.aggregate([
+    { $match: matchStage },
 
-  const grouped: Record<string, DashboardSectionResponse> = {};
+    // Lookup service info
+    {
+      $lookup: {
+        from: "services", // Mongo collection name
+        localField: "serviceId", // your DashboardItem should have a reference field
+        foreignField: "_id",
+        as: "service",
+      },
+    },
+    { $unwind: { path: "$service", preserveNullAndEmptyArrays: true } },
 
-  for (const item of items) {
-    // ✅ SAFE ACCESS (important)
-    const sectionKey = item.section;
+    // Add unitPrice and other service info to the item
+    {
+      $addFields: {
+        unitPrice: "$service.unitPrice",
+        serviceName: "$service.name",
+        serviceCategory: "$service.category",
+      },
+    },
 
-    if (!sectionKey) continue; // safety guard
+    // Sort items by position
+    { $sort: { position: 1 } },
 
-    if (!grouped[sectionKey]) {
-      grouped[sectionKey] = {
-        section: sectionKey,
-        title: item.sectionTitle ?? sectionKey, // ✅ better fallback
-        items: [],
-      };
-    }
+    // Group by section
+    {
+      $group: {
+        _id: "$section",
+        title: { $first: { $ifNull: ["$sectionTitle", "$section"] } },
+        items: { $push: "$$ROOT" },
+      },
+    },
 
-    grouped[sectionKey].items.push(item);
-  }
+    // Project final response
+    {
+      $project: {
+        section: "$_id",
+        title: 1,
+        items: 1,
+        _id: 0,
+        service:0
+      },
+    },
 
-  return Object.values(grouped);
+    // Optional: sort sections alphabetically
+    { $sort: { section: 1 } },
+  ]);
+
+  return aggregation as DashboardSectionResponse[];
 };
 
 // --------------------
