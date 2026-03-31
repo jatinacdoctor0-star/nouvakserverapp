@@ -4,7 +4,7 @@ export interface IDashboardItem extends Document {
   name: string;
   iconUrl: string;
 
-  section: "QUICK_SERVICES" | "BOOKING" | "OTHER" | "REQUEST";
+  section: "QUICK_SERVICES" | "BOOKING" | "OTHER" | "REQUEST" | "UTILITIES";
   sectionTitle?: string;
 
   appType: "USER" | "TECHNICIAN";
@@ -36,7 +36,7 @@ const DashboardItemSchema = new Schema<IDashboardItem>(
 
     section: {
       type: String,
-      enum: ["QUICK_SERVICES", "BOOKING", "OTHER", "REQUEST"],
+      enum: ["QUICK_SERVICES", "BOOKING", "OTHER", "REQUEST","UTILITIES"],
       required: true,
       index: true, 
     },

@@ -12,7 +12,7 @@ import {
 const validAppTypes = ["USER", "TECHNICIAN"] as const;
 type AppType = (typeof validAppTypes)[number];
 
-const validSections = ["QUICK_SERVICES", "BOOKING", "OTHER", "REQUEST"] as const;
+const validSections = ["QUICK_SERVICES", "BOOKING", "OTHER", "REQUEST" , "UTILITIES"] as const;
 type Section = (typeof validSections)[number];
 
 const validActionTypes = ["NAVIGATE", "API"] as const;

@@ -31,7 +31,9 @@ interface SaveHomeBannerPayload {
   thumbnailUrl?: string;
   destination: Destination;
   position: number;
+  section?: "TOP" | "MIDDLE" | "BOTTOM";
   data?: string;
+  order: number;
 }
 
 interface EditHomeBannerPayload {
@@ -42,6 +44,8 @@ interface EditHomeBannerPayload {
   destination?: Destination;
   position?: number;
   data?: string;
+  order?: number | undefined;
+  section?: "TOP" | "MIDDLE" | "BOTTOM";
   isActive?: boolean;
 }
 
@@ -62,7 +66,9 @@ export type HomeBannerPlain = {
   position: number;
   data?: string;
   isActive: boolean;
+  section?: "TOP" | "MIDDLE" | "BOTTOM";
   createdAt?: Date;
+  order?: number;
   updatedAt?: Date;
 };
 
@@ -100,30 +106,34 @@ export const editHomeBannerService = async (
 export const getHomeBannerListService = async ({
   appType,
   destination,
+  section,
   sortField = "position",
   sortOrder = 1,
-}: GetHomeBannerParams): Promise<HomeBannerPlain[]> => {
+}: GetHomeBannerParams & {
+  section?: "TOP" | "MIDDLE" | "BOTTOM";
+}): Promise<HomeBannerPlain[]> => {
   const allowedSortFields = ["position", "createdAt", "updatedAt"] as const;
 
   const finalSortField = allowedSortFields.includes(sortField)
     ? sortField
     : "position";
 
-  const sortObj: Record<string, SortOrder> = {
-    [finalSortField]: sortOrder,
-  };
+  const sortObj: Record<string, SortOrder> =
+    finalSortField === "position"
+      ? { position: 1, order: 1 }
+      : { [finalSortField]: sortOrder };
 
   const filter: FilterQuery<IHomeBanner> = {
     isActive: true,
     ...(appType && { appType }),
     ...(destination && { destination }),
+    ...(section && { section }),
   };
 
   const banners = await HomeBanner.find(filter).sort(sortObj).lean().exec();
 
   return banners as unknown as HomeBannerPlain[];
 };
-
 export const deleteHomeBannerService = async (
   bannerId: string,
 ): Promise<boolean> => {

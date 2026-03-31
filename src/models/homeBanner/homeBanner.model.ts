@@ -5,12 +5,14 @@ export interface IHomeBanner extends Document {
   mediaType: "IMAGE" | "VIDEO";
   mediaUrl: string;
   thumbnailUrl?: string;
+  section: "TOP" | "MIDDLE" | "BOTTOM";
   destination: "COUPON" | "AD" | "HOME" | "PARTNER" | "HOW_IT_WORK";
   position: number;
   data?: string;
   isActive: boolean;
   createdAt?: Date;
   updatedAt?: Date;
+  order: number;
 }
 
 const HomeBannerSchema = new Schema<IHomeBanner>(
@@ -21,6 +23,11 @@ const HomeBannerSchema = new Schema<IHomeBanner>(
       required: true,
     },
 
+    section: {
+      type: String,
+      enum: ["TOP", "MIDDLE", "BOTTOM"],
+      default: "TOP",
+    },
     mediaType: {
       type: String,
       enum: ["IMAGE", "VIDEO"],
@@ -35,6 +42,8 @@ const HomeBannerSchema = new Schema<IHomeBanner>(
     thumbnailUrl: {
       type: String,
     },
+
+    order: {  type: Number, required: true, default: 0 },
 
     destination: {
       type: String,

@@ -68,8 +68,8 @@ export const getDashboardItemsService = async ({
         section: "$_id",
         title: 1,
         items: 1,
-        _id: 0,
-        service:0
+        // _id: 0,
+        // service:0
       },
     },
 
@@ -86,7 +86,7 @@ export const getDashboardItemsService = async ({
 export const createDashboardItemService = async (payload: {
   name: string;
   iconUrl: string;
-  section: "QUICK_SERVICES" | "BOOKING" | "OTHER" | "REQUEST";
+  section: "QUICK_SERVICES" | "BOOKING" | "OTHER" | "REQUEST" | "UTILITIES";
   sectionTitle?: string;
   appType: AppType;
   position: number;

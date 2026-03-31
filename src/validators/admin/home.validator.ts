@@ -37,6 +37,19 @@ const bannerValidatorSchema = Joi.object({
     "any.required": "position is required",
   }),
 
+  section: Joi.string()
+    .valid("TOP", "MIDDLE", "BOTTOM")
+    .optional()
+    .messages({
+      "any.only": "section must be TOP, MIDDLE or BOTTOM",
+    }),
+
+  order: Joi.number().integer().min(1).optional().messages({
+    "number.base": "order must be a number",
+    "number.integer": "order must be an integer",
+    "number.min": "order must be greater than 0",
+  }),
+
   data: Joi.string().allow("", null).messages({
     "string.base": "data must be a string",
   }),
@@ -53,6 +66,8 @@ export interface BannerRequestBody {
   position: number;
   data?: string | null;
   id?: string;
+  section?: "TOP" | "MIDDLE" | "BOTTOM";
+  order?: number | undefined;
 }
 
 export const bannerValidator = (

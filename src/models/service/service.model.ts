@@ -20,16 +20,27 @@ export interface IBannerImage {
 export interface IService extends Document {
   name: string;
   icon?: string;
+
+  parentId?: Schema.Types.ObjectId | null;
+  type: "CATEGORY" | "ITEM";
+
   isActive: boolean;
   orderBy: number;
+
   description: Record<string, unknown>[];
   terms: Record<string, unknown>[];
   banner_images: IBannerImage[];
+
   category: ServiceCategory;
+
   key?: string;
   position: number;
-  createdAt?: Date;
+
+  uiType?: "ACCORDION" | "GRID";
+
   unitPrice: Schema.Types.Decimal128;
+
+  createdAt?: Date;
   updatedAt?: Date;
 }
 
@@ -37,29 +48,30 @@ const serviceSchema = new Schema<IService>(
   {
     name: { type: String, index: true, required: true },
     icon: { type: String },
+
+    parentId: {
+      type: Schema.Types.ObjectId,
+      ref: "Service",
+      default: null,
+    },
+
+    type: {
+      type: String,
+      enum: ["CATEGORY", "ITEM"],
+      default: "ITEM",
+    },
+
     isActive: { type: Boolean, default: true },
     orderBy: { type: Number, default: 0 },
-    description: { type: [Object], default: [] },
-    terms: { type: [Object], default: [] },
-    banner_images: [
-      {
-        type: {
-          type: String,
-        },
-        url: {
-          type: String,
-        },
-      },
-    ],
+
     category: {
       type: String,
       enum: Object.values(ServiceCategory),
       required: true,
     },
-    unitPrice: { type: Schema.Types.Decimal128, required: true, default: 0 },
 
-    key: { type: String },
     position: { type: Number, default: -1 },
+    unitPrice: { type: Schema.Types.Decimal128, required: true, default: 0 },
   },
   { timestamps: true },
 );
