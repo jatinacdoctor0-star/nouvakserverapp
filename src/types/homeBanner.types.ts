@@ -4,6 +4,7 @@ export const VALID_DESTINATIONS = [
   "HOME",
   "PARTNER",
   "HOW_IT_WORK",
+  "STERILIZATION"
 ] as const;
 
 export const VALID_APP_TYPES = ["USER", "TECHNICIAN"] as const;

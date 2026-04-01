@@ -6,7 +6,7 @@ export interface IHomeBanner extends Document {
   mediaUrl: string;
   thumbnailUrl?: string;
   section: "TOP" | "MIDDLE" | "BOTTOM";
-  destination: "COUPON" | "AD" | "HOME" | "PARTNER" | "HOW_IT_WORK";
+  destination: "COUPON" | "AD" | "HOME" | "PARTNER" | "HOW_IT_WORK" | "STERILIZATION";
   position: number;
   data?: string;
   isActive: boolean;
@@ -47,7 +47,7 @@ const HomeBannerSchema = new Schema<IHomeBanner>(
 
     destination: {
       type: String,
-      enum: ["COUPON", "AD", "HOME", "PARTNER", "HOW_IT_WORK"],
+      enum: ["COUPON", "AD", "HOME", "PARTNER", "HOW_IT_WORK","STERILIZATION"],
       required: true,
     },
 

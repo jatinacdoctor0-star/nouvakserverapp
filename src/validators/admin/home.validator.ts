@@ -22,11 +22,11 @@ const bannerValidatorSchema = Joi.object({
   }),
 
   destination: Joi.string()
-    .valid("COUPON", "AD", "HOME", "PARTNER", "HOW_IT_WORK")
+    .valid("COUPON", "AD", "HOME", "PARTNER", "HOW_IT_WORK","STERILIZATION")
     .required()
     .messages({
       "any.only":
-        "destination must be one of [COUPON, AD, HOME, PARTNER, HOW_IT_WORK]",
+        "destination must be one of [COUPON, AD, HOME, PARTNER, HOW_IT_WORK, STERILIZATION]",
       "any.required": "destination is required",
     }),
 
@@ -62,7 +62,7 @@ export interface BannerRequestBody {
   mediaType: "IMAGE" | "VIDEO";
   mediaUrl: string;
   thumbnailUrl?: string | null;
-  destination: "COUPON" | "AD" | "HOME" | "PARTNER" | "HOW_IT_WORK";
+  destination: "COUPON" | "AD" | "HOME" | "PARTNER" | "HOW_IT_WORK" | "STERILIZATION";
   position: number;
   data?: string | null;
   id?: string;

@@ -12,6 +12,7 @@ export const VALID_DESTINATIONS = [
   "HOME",
   "PARTNER",
   "HOW_IT_WORK",
+  "STERILIZATION",
 ] as const;
 
 export const VALID_APP_TYPES = ["USER", "TECHNICIAN"] as const;
@@ -112,25 +113,38 @@ export const getHomeBannerListService = async ({
 }: GetHomeBannerParams & {
   section?: "TOP" | "MIDDLE" | "BOTTOM";
 }): Promise<HomeBannerPlain[]> => {
-  const allowedSortFields = ["position", "createdAt", "updatedAt"] as const;
+  const allowedSortFields = [
+    "position",
+    "order",
+    "createdAt",
+    "updatedAt",
+  ] as const;
 
-  const finalSortField = allowedSortFields.includes(sortField)
-    ? sortField
+  type SortField = (typeof allowedSortFields)[number];
+
+  const finalSortField: SortField = allowedSortFields.includes(
+    sortField as SortField,
+  )
+    ? (sortField as SortField)
     : "position";
 
   const sortObj: Record<string, SortOrder> =
     finalSortField === "position"
-      ? { position: 1, order: 1 }
+      ? { position: 1, order: 1 } // secondary sort
       : { [finalSortField]: sortOrder };
 
   const filter: FilterQuery<IHomeBanner> = {
     isActive: true,
-    ...(appType && { appType }),
-    ...(destination && { destination }),
-    ...(section && { section }),
   };
 
-  const banners = await HomeBanner.find(filter).sort(sortObj).lean().exec();
+  if (appType) filter.appType = appType;
+  if (destination) filter.destination = destination; 
+  if (section) filter.section = section;
+
+  const banners = await HomeBanner.find(filter)
+    .sort(sortObj)
+    .lean()
+    .exec();
 
   return banners as unknown as HomeBannerPlain[];
 };

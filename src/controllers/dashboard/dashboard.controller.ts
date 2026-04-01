@@ -81,9 +81,11 @@ export const createDashboardItem = async (
       position,
       actionType,
       actionValue,
+      screen,
+      serviceId,
+      parentId,
     } = req.body;
 
-    // Required validation
     if (!name || !iconUrl || !appType || !section || position === undefined) {
       return res.status(400).json({
         success: false,
@@ -91,13 +93,18 @@ export const createDashboardItem = async (
       });
     }
 
-    // Enum validation
     if (!isValidEnum(appType, validAppTypes)) {
-      return res.status(400).json({ success: false, message: "Invalid appType" });
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appType",
+      });
     }
 
     if (!isValidEnum(section, validSections)) {
-      return res.status(400).json({ success: false, message: "Invalid section" });
+      return res.status(400).json({
+        success: false,
+        message: "Invalid section",
+      });
     }
 
     if (actionType && !isValidEnum(actionType, validActionTypes)) {
@@ -107,13 +114,41 @@ export const createDashboardItem = async (
       });
     }
 
+    if (!actionType && !serviceId) {
+      return res.status(400).json({
+        success: false,
+        message: "Either actionType or serviceId is required",
+      });
+    }
+
+    if (actionType === "SERVICE" && !serviceId) {
+      return res.status(400).json({
+        success: false,
+        message: "serviceId is required when actionType is SERVICE",
+      });
+    }
+
+    if (
+      (actionType === "NAVIGATE" || actionType === "API") &&
+      !actionValue
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "actionValue is required for NAVIGATE or API",
+      });
+    }
+
     const result = await createDashboardItemService({
       name,
       iconUrl,
       appType,
       section,
       position,
+
+      ...(screen && { screen }),
       ...(sectionTitle && { sectionTitle }),
+      ...(parentId && { parentId }),
+      ...(serviceId && { serviceId }),
       ...(actionType && { actionType }),
       ...(actionValue && { actionValue }),
     });
@@ -158,15 +193,23 @@ export const updateDashboardItem = async (
       actionType,
       actionValue,
       isActive,
+      screen,
+      serviceId,
+      parentId,
     } = req.body;
 
-    // Enum validation
     if (appType && !isValidEnum(appType, validAppTypes)) {
-      return res.status(400).json({ success: false, message: "Invalid appType" });
+      return res.status(400).json({
+        success: false,
+        message: "Invalid appType",
+      });
     }
 
     if (section && !isValidEnum(section, validSections)) {
-      return res.status(400).json({ success: false, message: "Invalid section" });
+      return res.status(400).json({
+        success: false,
+        message: "Invalid section",
+      });
     }
 
     if (actionType && !isValidEnum(actionType, validActionTypes)) {
@@ -176,7 +219,24 @@ export const updateDashboardItem = async (
       });
     }
 
-    const payload = {
+    if (actionType === "SERVICE" && !serviceId) {
+      return res.status(400).json({
+        success: false,
+        message: "serviceId is required when actionType is SERVICE",
+      });
+    }
+
+    if (
+      (actionType === "NAVIGATE" || actionType === "API") &&
+      !actionValue
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "actionValue is required for NAVIGATE or API",
+      });
+    }
+
+    const payload: Record<string, unknown> = {
       ...(name && { name }),
       ...(iconUrl && { iconUrl }),
       ...(section && { section }),
@@ -186,6 +246,10 @@ export const updateDashboardItem = async (
       ...(actionType && { actionType }),
       ...(actionValue && { actionValue }),
       ...(isActive !== undefined && { isActive }),
+
+      ...(screen && { screen }),
+      ...(serviceId && { serviceId }),
+      ...(parentId && { parentId }),
     };
 
     if (!Object.keys(payload).length) {

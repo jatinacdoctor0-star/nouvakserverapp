@@ -1,20 +1,35 @@
 import { Schema, model, Document, Types } from "mongoose";
 
+export type SectionType =
+  | "QUICK_SERVICES"
+  | "BOOKING"
+  | "OTHER"
+  | "REQUEST"
+  | "UTILITIES";
+
+export type AppType = "USER" | "TECHNICIAN";
+
+export type ActionType = "SERVICE" | "NAVIGATE" | "API";
+
 export interface IDashboardItem extends Document {
   name: string;
   iconUrl: string;
 
-  section: "QUICK_SERVICES" | "BOOKING" | "OTHER" | "REQUEST" | "UTILITIES";
+  section: SectionType;
   sectionTitle?: string;
 
-  appType: "USER" | "TECHNICIAN";
+  appType: AppType;
   position: number;
 
   isActive: boolean;
 
+  screen: string; 
+
+  parentId?: Types.ObjectId;
+
   serviceId?: Types.ObjectId;
 
-  actionType?: "SERVICE" | "NAVIGATE" | "API";
+  actionType?: ActionType;
   actionValue?: string;
 
   createdAt?: Date;
@@ -32,13 +47,14 @@ const DashboardItemSchema = new Schema<IDashboardItem>(
     iconUrl: {
       type: String,
       required: true,
+      trim: true,
     },
 
     section: {
       type: String,
-      enum: ["QUICK_SERVICES", "BOOKING", "OTHER", "REQUEST","UTILITIES"],
+      enum: ["QUICK_SERVICES", "BOOKING", "OTHER", "REQUEST", "UTILITIES"],
       required: true,
-      index: true, 
+      index: true,
     },
 
     sectionTitle: {
@@ -57,11 +73,25 @@ const DashboardItemSchema = new Schema<IDashboardItem>(
       type: Number,
       required: true,
       default: 0,
+      index: true, 
     },
 
     isActive: {
       type: Boolean,
       default: true,
+      index: true,
+    },
+
+    screen: {
+      type: String,
+      required: true,
+      index: true,
+      default: "HOME",
+    },
+
+    parentId: {
+      type: Schema.Types.ObjectId,
+      ref: "DashboardItem",
     },
 
     serviceId: {
@@ -76,9 +106,12 @@ const DashboardItemSchema = new Schema<IDashboardItem>(
 
     actionValue: {
       type: String,
+      trim: true,
     },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+  },
 );
 
 export const DashboardItem = model<IDashboardItem>(
