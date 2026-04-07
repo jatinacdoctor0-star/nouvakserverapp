@@ -1,61 +1,42 @@
 import { PipelineStage, Types } from "mongoose";
 import { Brand } from "../../models/brand/brand.model";
-
-export interface AdminCreateEditBrandPayload {
-  brandId?: string;
-  name: string;
-}
-
-interface BrandListParams {
-  page: number;
-  limit: number;
-  search: string;
-  sortField: string;
-  sortOrder: 1 | -1;
-}
-
-interface UserBrandListParams {
-  page: number;
-  limit: number;
-  search: string;
-}
+import { AdminCreateEditBrandPayload, BrandListParams, UserBrandListParams } from "../../types/brand.types";
 
 export const adminCreateEditBrandService = async (
   payload: AdminCreateEditBrandPayload,
 ) => {
   const { brandId, name } = payload;
 
-  // ----------- VALIDATION -----------
+  const trimmedName = name?.trim();
 
-  if (!name.trim()) {
+  if (!trimmedName) {
     throw new Error("BRAND_NAME_REQUIRED");
   }
 
-  if (brandId && !Types.ObjectId.isValid(brandId)) {
-    throw new Error("INVALID_BRAND_ID");
-  }
+  const existingBrand = await Brand.findOne({ name: trimmedName });
 
-  // ----------- EDIT BRAND -----------
   if (brandId) {
-    const existingBrand = await Brand.findOne({ name: name.trim() });
+    if (!Types.ObjectId.isValid(brandId)) {
+      throw new Error("INVALID_BRAND_ID");
+    }
 
     if (existingBrand && String(existingBrand._id) !== brandId) {
       throw new Error("BRAND_NAME_EXISTS");
     }
 
-    await Brand.updateOne({ _id: brandId }, { name: name.trim() });
+    await Brand.updateOne(
+      { _id: brandId },
+      { $set: { name: trimmedName } }
+    );
 
     return { message: "Brand updated successfully" };
   }
-
-  // ----------- CREATE BRAND -----------
-  const existingBrand = await Brand.findOne({ name: name.trim() });
 
   if (existingBrand) {
     throw new Error("BRAND_ALREADY_EXISTS");
   }
 
-  await Brand.create({ name: name.trim() });
+  await Brand.create({ name: trimmedName });
 
   return { message: "Brand created successfully" };
 };
@@ -71,50 +52,38 @@ export const toggleBrandStatusService = async (brandId: string) => {
     throw new Error("BRAND_NOT_FOUND");
   }
 
-  const newStatus = brand.isActive === 1 ? 0 : 1;
+  const newStatus = !brand.isActive;
 
-  await Brand.updateOne({ _id: brandId }, { isActive: newStatus });
+  await Brand.updateOne(
+    { _id: brandId },
+    { $set: { isActive: newStatus } }
+  );
 
   return {
-    message: newStatus === 1 ? "Brand activated" : "Brand inactivated",
+    message: newStatus ? "Brand activated" : "Brand inactivated",
   };
 };
 
 export const getBrandListService = async ({
   page,
   limit,
-  search,
+  search = "",
   sortField,
   sortOrder,
 }: BrandListParams) => {
   const skip = (page - 1) * limit;
 
+  const matchStage: PipelineStage.Match = {
+    $match: {
+      ...(search && {
+        name: { $regex: search, $options: "i" },
+      }),
+    },
+  };
+
   const pipeline: PipelineStage[] = [
-    {
-      $unwind: { path: "$globalErrorCodes", preserveNullAndEmptyArrays: true },
-    },
-    {
-      $match: {
-        $or: [
-          { name: { $regex: search, $options: "i" } },
-          { "globalErrorCodes.code": { $regex: search, $options: "i" } },
-        ],
-      },
-    },
-    {
-      $group: {
-        _id: "$_id",
-        name: { $first: "$name" },
-        isActive: { $first: "$isActive" },
-        createdAt: { $first: "$createdAt" },
-        updatedAt: { $first: "$updatedAt" },
-        expiryDate: { $first: "$expiryDate" },
-        registeredDate: {
-          $first: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt" } },
-        },
-        globalErrorCodes: { $push: "$globalErrorCodes" },
-      },
-    },
+    matchStage,
+
     {
       $project: {
         _id: 1,
@@ -122,80 +91,80 @@ export const getBrandListService = async ({
         isActive: 1,
         createdAt: 1,
         updatedAt: 1,
-        expiryDate: 1,
         globalErrorCodes: 1,
-        registeredDate: 1,
-        errorCodeCount: { $size: { $ifNull: ["$globalErrorCodes", []] } },
+        registeredDate: {
+          $dateToString: {
+            format: "%Y-%m-%d",
+            date: "$createdAt",
+          },
+        },
+        errorCodeCount: {
+          $size: { $ifNull: ["$globalErrorCodes", []] },
+        },
       },
     },
+
     { $sort: { [sortField]: sortOrder } },
     { $skip: skip },
     { $limit: limit },
   ];
 
-  const list = await Brand.aggregate(pipeline);
-
-  // Total count
-  const countResult = await Brand.aggregate([
-    {
-      $match: {
-        name: { $regex: search, $options: "i" },
-      },
-    },
-    { $count: "totalCount" },
+  const [list, totalCountArr] = await Promise.all([
+    Brand.aggregate(pipeline),
+    Brand.aggregate([
+      matchStage,
+      { $count: "totalCount" },
+    ]),
   ]);
 
-  const totalCount = countResult.length ? countResult[0].totalCount : 0;
-
-  return { list, totalCount };
+  return {
+    list,
+    totalCount: totalCountArr[0]?.totalCount || 0,
+  };
 };
 
 export const getUserBrandListService = async ({
-  // Uncomment if pagination is required
-  // page,
-  // limit,
-  search,
+  page = 1,
+  limit = 10,
+  search = "",
 }: UserBrandListParams) => {
-  // Uncomment if pagination is required
-  // const skip = (page - 1) * limit;
+  const skip = (page - 1) * limit;
+
+  const matchStage: PipelineStage.Match = {
+    $match: {
+      isActive: true,
+      ...(search && {
+        name: { $regex: search, $options: "i" },
+      }),
+    },
+  };
 
   const pipeline: PipelineStage[] = [
-    {
-      $match: {
-        $and: [{ isActive: 1 }, { name: { $regex: search, $options: "i" } }],
-      },
-    },
+    matchStage,
+
     {
       $project: {
         _id: 1,
         name: { $ifNull: ["$name", ""] },
-        isActive: 1,
         createdAt: 1,
       },
     },
-    {
-      $sort: { createdAt: -1 },
-    },
-    // Uncomment if pagination is required
-    // { $skip: skip },
-    // { $limit: limit },
+
+    { $sort: { createdAt: -1 } },
+    { $skip: skip },
+    { $limit: limit },
   ];
 
-  const list = await Brand.aggregate(pipeline);
-
-  const countPipeline: PipelineStage[] = [
-    {
-      $match: {
-        $and: [{ isActive: 1 }, { name: { $regex: search, $options: "i" } }],
-      },
-    },
-    { $count: "totalCount" },
-  ];
-
-  const totalCount = await Brand.aggregate(countPipeline);
+  const [data, totalArr] = await Promise.all([
+    Brand.aggregate(pipeline),
+    Brand.aggregate([
+      matchStage,
+      { $count: "totalCount" },
+    ]),
+  ]);
 
   return {
-    data: list,
-    total: totalCount.length > 0 ? totalCount[0].totalCount : 0,
+    data,
+    total: totalArr[0]?.totalCount || 0,
   };
 };
