@@ -81,6 +81,7 @@ export interface ISpecifications {
 }
 
 export interface IPricing {
+  toObject(): IPricing;
   mrp: number;
   discountedPrice?: number;
   customerPrice: number;
@@ -118,4 +119,55 @@ export interface IProduct {
 
   createdAt: Date;
   updatedAt: Date;
+}
+export interface Pricing {
+  mrp: number;
+  discountedPrice?: number;
+  contractorPointPrice: number;
+  customerPrice?: number;
+  discountedPercentage?: number;
+}
+
+export interface Warranty {
+  product?: string;
+  compressor?: string;
+}
+
+export interface Specifications {
+  acType?: string;
+  tonnage?: number;
+  inverter?: boolean;
+  starRating?: number;
+  compressorType?: string;
+
+  eer?: number;
+  powerConsumption?: string;
+
+  coolingCapacity?: string;
+  refrigerant?: string;
+
+  noiseLevel?: string;
+
+  specialFeatures?: string[];
+
+  warranty?: Warranty;
+}
+
+export interface CreateProductPayload {
+  name: string;
+  category: string;
+  brand?: string;
+  model?: string;
+  keyFeatures?: string[];
+  sku?: string;
+  images: string[];
+  pricing: Pricing;
+  specifications?: Specifications;
+}
+
+export interface GetFeaturedProductsQuery {
+  page?: string;
+  limit?: string;
+  productIds?: string | string[];
+  brands?: string | string[];
 }
