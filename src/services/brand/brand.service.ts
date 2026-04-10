@@ -7,13 +7,24 @@ export const adminCreateEditBrandService = async (
 ) => {
   const { brandId, name } = payload;
 
-  const trimmedName = name?.trim();
+  const normalizedName = name
+    ?.trim()
+    .toLowerCase()
+    .replace(/\s+/g, " "); 
 
-  if (!trimmedName) {
+  if (!normalizedName) {
     throw new Error("BRAND_NAME_REQUIRED");
   }
 
-  const existingBrand = await Brand.findOne({ name: trimmedName });
+  if (normalizedName.length < 2) {
+    throw new Error("BRAND_NAME_TOO_SHORT");
+  }
+
+  if (normalizedName.length > 50) {
+    throw new Error("BRAND_NAME_TOO_LONG");
+  }
+
+  const existingBrand = await Brand.findOne({ name: normalizedName });
 
   if (brandId) {
     if (!Types.ObjectId.isValid(brandId)) {
@@ -26,7 +37,7 @@ export const adminCreateEditBrandService = async (
 
     await Brand.updateOne(
       { _id: brandId },
-      { $set: { name: trimmedName } }
+      { $set: { name: normalizedName } }
     );
 
     return { message: "Brand updated successfully" };
@@ -36,7 +47,7 @@ export const adminCreateEditBrandService = async (
     throw new Error("BRAND_ALREADY_EXISTS");
   }
 
-  await Brand.create({ name: trimmedName });
+  await Brand.create({ name: normalizedName });
 
   return { message: "Brand created successfully" };
 };

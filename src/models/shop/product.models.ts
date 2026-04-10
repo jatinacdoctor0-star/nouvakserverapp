@@ -134,6 +134,7 @@ const productSchema: Schema<IProduct> = new Schema(
   },
   {
     timestamps: true,
+    versionKey:false
   }
 );
 
