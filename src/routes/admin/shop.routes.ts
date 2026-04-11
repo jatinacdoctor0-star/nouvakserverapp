@@ -12,7 +12,7 @@ const router = Router();
 // CREATE PRODUCT
 router.post(
   "/admin/shop/product/create",
-  authenticate,
+  authenticate, 
   createProductController
 );
 

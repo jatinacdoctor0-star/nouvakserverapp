@@ -136,7 +136,7 @@ export const updateProductService = async (productId: string, payload: any) => {
 /* =========================================================
    PRODUCT LIST
 ========================================================= */
-export const getProductListService = async (query: any) => {
+export const getProductListService = async (query: any, userId?: string) => {
   const page = Number(query.page) || 1;
   const limit = Number(query.limit) || 10;
   const skip = (page - 1) * limit;
@@ -152,11 +152,65 @@ export const getProductListService = async (query: any) => {
     ];
   }
 
-  const products = await Product.aggregate([
+  const pipeline: any[] = [
     { $match: matchStage },
+
+    ...(userId
+      ? [
+          {
+            $lookup: {
+              from: "wishlists",
+              let: { productId: "$_id" },
+              pipeline: [
+                {
+                  $match: {
+                    userId: new mongoose.Types.ObjectId(userId),
+                  },
+                },
+                {
+                  $project: {
+                    products: 1,
+                  },
+                },
+              ],
+              as: "wishlistData",
+            },
+          },
+          {
+            $addFields: {
+              isWishlisted: {
+                $in: [
+                  "$_id",
+                  {
+                    $ifNull: [
+                      { $arrayElemAt: ["$wishlistData.products", 0] },
+                      [],
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        ]
+      : [
+          {
+            $addFields: {
+              isWishlisted: false,
+            },
+          },
+        ]),
+
     { $skip: skip },
     { $limit: limit },
-  ]);
+
+    {
+      $project: {
+        wishlistData: 0,
+      },
+    },
+  ];
+
+  const products = await Product.aggregate(pipeline);
 
   const total = await Product.countDocuments(matchStage);
 
@@ -171,21 +225,81 @@ export const getProductListService = async (query: any) => {
   };
 };
 
-export const getProductByIdService = async (productId: string) => {
-  const product = await Product.findOne({
-    _id: productId,
-    active: true,
-  }).select("-__v");
+export const getProductByIdService = async (
+  productId: string,
+  userId?: string,
+) => {
+  if (!mongoose.Types.ObjectId.isValid(productId)) {
+    throw new Error("Invalid product ID");
+  }
 
-  if (!product) {
+  const pipeline: any[] = [
+    {
+      $match: {
+        _id: new mongoose.Types.ObjectId(productId),
+        active: true,
+      },
+    },
+
+    ...(userId
+      ? [
+          {
+            $lookup: {
+              from: "wishlists",
+              pipeline: [
+                {
+                  $match: {
+                    userId: new mongoose.Types.ObjectId(userId),
+                  },
+                },
+              ],
+              as: "wishlistData",
+            },
+          },
+          {
+            $addFields: {
+              isWishlisted: {
+                $in: [
+                  "$_id",
+                  {
+                    $ifNull: [
+                      { $arrayElemAt: ["$wishlistData.products", 0] },
+                      [],
+                    ],
+                  },
+                ],
+              },
+            },
+          },
+        ]
+      : [
+          {
+            $addFields: {
+              isWishlisted: false,
+            },
+          },
+        ]),
+
+    {
+      $project: {
+        wishlistData: 0,
+        __v: 0,
+      },
+    },
+  ];
+
+  const result = await Product.aggregate(pipeline);
+
+  if (!result.length) {
     throw new Error("Product not found");
   }
 
-  return product;
+  return result[0];
 };
 
 export const getFeaturedProductsService = async (
   query: GetFeaturedProductsQuery,
+  userId?: string,
 ) => {
   const page = Number.parseInt(query.page || "1", 10);
   const limit = Number.parseInt(query.limit || "10", 10);
@@ -198,58 +312,22 @@ export const getFeaturedProductsService = async (
         active: true,
       },
     },
-    {
-      $project: {
-        _id: 1,
-        name: 1,
-        brand: 1,
-        model: 1,
-        featured: 1,
-        image: { $arrayElemAt: ["$images", 0] },
-
-        acType: "$specifications.acType",
-        tonnage: "$specifications.tonnage",
-        inverter: "$specifications.inverter",
-        starRating: "$specifications.starRating",
-        compressorType: "$specifications.compressorType",
-        powerRating: "$specifications.powerRating",
-        refrigerant: "$specifications.refrigerant",
-        noiseLevel: "$specifications.noiseLevel",
-
-        mrp: "$pricing.mrp",
-        customerPrice: "$pricing.customerPrice",
-        discountedPercentage: "$pricing.discountedPercentage",
-
-        offerLabel: 1,
-      },
-    },
-    { $sort: { createdAt: -1 } },
-    { $skip: skip },
-    { $limit: limit },
   ];
 
-  /* =========================
-     FILTER: PRODUCT IDS
-  ========================= */
   if (query.productIds) {
     const productIds = Array.isArray(query.productIds)
       ? query.productIds
       : query.productIds.split(",");
 
-    pipeline.unshift({
+    pipeline.push({
       $match: {
         _id: {
-          $in: productIds.map(
-            (id) => new mongoose.Types.ObjectId(id),
-          ),
+          $in: productIds.map((id) => new mongoose.Types.ObjectId(id)),
         },
       },
     });
   }
 
-  /* =========================
-     FILTER: BRANDS
-  ========================= */
   if (query.brands) {
     const escapeRegex = (text: string) =>
       text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -262,12 +340,86 @@ export const getFeaturedProductsService = async (
       (b) => new RegExp(`^${escapeRegex(b.trim())}$`, "i"),
     );
 
-    pipeline.unshift({
+    pipeline.push({
       $match: {
         brand: { $in: regexBrands },
       },
     });
   }
+
+  if (userId) {
+    pipeline.push(
+      {
+        $lookup: {
+          from: "wishlists",
+          pipeline: [
+            {
+              $match: {
+                userId: new mongoose.Types.ObjectId(userId),
+              },
+            },
+            {
+              $project: {
+                products: 1,
+              },
+            },
+          ],
+          as: "wishlistData",
+        },
+      },
+      {
+        $addFields: {
+          isWishlisted: {
+            $in: [
+              "$_id",
+              {
+                $ifNull: [{ $arrayElemAt: ["$wishlistData.products", 0] }, []],
+              },
+            ],
+          },
+        },
+      },
+    );
+  } else {
+    pipeline.push({
+      $addFields: {
+        isWishlisted: false,
+      },
+    });
+  }
+
+  pipeline.push({
+    $project: {
+      _id: 1,
+      name: 1,
+      brand: 1,
+      model: 1,
+      featured: 1,
+      image: { $arrayElemAt: ["$images", 0] },
+
+      acType: "$specifications.acType",
+      tonnage: "$specifications.tonnage",
+      inverter: "$specifications.inverter",
+      starRating: "$specifications.starRating",
+      compressorType: "$specifications.compressorType",
+      powerRating: "$specifications.powerRating",
+      refrigerant: "$specifications.refrigerant",
+      noiseLevel: "$specifications.noiseLevel",
+
+      mrp: "$pricing.mrp",
+      customerPrice: "$pricing.customerPrice",
+      discountedPercentage: "$pricing.discountedPercentage",
+
+      offerLabel: 1,
+      isWishlisted: 1,
+    },
+  });
+
+  pipeline.push(
+    { $sort: { createdAt: -1 } },
+    { $skip: skip },
+    { $limit: limit },
+  );
 
   const products = await Product.aggregate(pipeline);
 
@@ -287,27 +439,81 @@ export const getFeaturedProductsService = async (
   };
 };
 
-/* =========================================================
-   GET FEATURED PRODUCT BY ID
-========================================================= */
 export const getFeaturedProductByIdService = async (
   productId: string,
+  userId?: string,
 ) => {
   if (!mongoose.Types.ObjectId.isValid(productId)) {
     throw new Error("Invalid product ID");
   }
 
-  const product = await Product.findOne({
-    _id: productId,
-    featured: true,
-    active: true,
-  }).select("-stock -sku -pricing.contractorPointPrice");
+  const pipeline: any[] = [
+    {
+      $match: {
+        _id: new mongoose.Types.ObjectId(productId),
+        featured: true,
+        active: true,
+      },
+    },
+  ];
 
-  if (!product) {
+  if (userId) {
+    pipeline.push(
+      {
+        $lookup: {
+          from: "wishlists",
+          pipeline: [
+            {
+              $match: {
+                userId: new mongoose.Types.ObjectId(userId),
+              },
+            },
+            {
+              $project: {
+                products: 1,
+              },
+            },
+          ],
+          as: "wishlistData",
+        },
+      },
+      {
+        $addFields: {
+          isWishlisted: {
+            $in: [
+              "$_id",
+              {
+                $ifNull: [{ $arrayElemAt: ["$wishlistData.products", 0] }, []],
+              },
+            ],
+          },
+        },
+      },
+    );
+  } else {
+    pipeline.push({
+      $addFields: {
+        isWishlisted: false,
+      },
+    });
+  }
+
+  pipeline.push({
+    $project: {
+      stock: 0,
+      sku: 0,
+      "pricing.contractorPointPrice": 0,
+      wishlistData: 0,
+    },
+  });
+
+  const result = await Product.aggregate(pipeline);
+
+  if (!result.length) {
     throw new Error("Featured product not found");
   }
 
-  return product;
+  return result[0];
 };
 
 /* =========================================================

@@ -19,10 +19,7 @@ import {
 /* =========================================================
    CREATE PRODUCT
 ========================================================= */
-export const createProductController = async (
-  req: Request,
-  res: Response,
-) => {
+export const createProductController = async (req: Request, res: Response) => {
   try {
     const product = await createProductService(req.body);
     return ok(res, "Product created successfully", product);
@@ -99,15 +96,14 @@ export const getProductByIdController = async (
   }
 };
 
-/* =========================================================
-   GET FEATURED PRODUCTS
-========================================================= */
 export const getFeaturedProductsController = async (
   req: Request<{}, {}, {}, any>,
   res: Response,
 ) => {
   try {
-    const result = await getFeaturedProductsService(req.query);
+    const userId = (req as any).user?.id;
+
+    const result = await getFeaturedProductsService(req.query, userId);
 
     return ok(
       res,
@@ -119,7 +115,6 @@ export const getFeaturedProductsController = async (
     return serverError(res, error.message);
   }
 };
-
 /* =========================================================
    GET FEATURED PRODUCT BY ID
 ========================================================= */
@@ -134,13 +129,11 @@ export const getFeaturedProductByIdController = async (
       return badRequest(res, "Product ID is required");
     }
 
-    const product = await getFeaturedProductByIdService(productId);
+    const userId = (req as any).user?._id;
 
-    return ok(
-      res,
-      "Featured product details fetched successfully",
-      product,
-    );
+    const product = await getFeaturedProductByIdService(productId, userId);
+
+    return ok(res, "Featured product details fetched successfully", product);
   } catch (error: any) {
     if (error.message === "Invalid product ID") {
       return badRequest(res, error.message);
