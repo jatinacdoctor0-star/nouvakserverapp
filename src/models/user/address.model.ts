@@ -10,6 +10,8 @@ export interface IAddress extends Document {
   saveAs?: string;
   landmark?: string;
   isActive?: boolean;
+  ownerName: string; // House owner / contact person name (required)
+  isDefault?: boolean; // Only one address can be default per user
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -29,6 +31,15 @@ const addressSchema = new Schema<IAddress>(
     saveAs: { type: String, trim: true, default: "" },
     landmark: { type: String, trim: true, default: "" },
     isActive: { type: Boolean, default: true },
+    // New fields
+    ownerName: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 100,
+    },
+    isDefault: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

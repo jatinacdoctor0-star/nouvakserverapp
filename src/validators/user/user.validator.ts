@@ -40,6 +40,15 @@ export const addEditAddressSchema = Joi.object({
   saveAs: Joi.string().allow("").optional(),
 
   landmark: Joi.string().allow("").optional(),
+
+  // New fields
+  ownerName: Joi.string().min(2).max(100).required().messages({
+    "any.required": "Owner name is required",
+    "string.min": "Owner name must be at least 2 characters",
+    "string.max": "Owner name cannot exceed 100 characters",
+  }),
+
+  isDefault: Joi.boolean().optional(),
 });
 
 // leads

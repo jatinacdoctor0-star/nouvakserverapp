@@ -167,8 +167,9 @@ export const userAddresses = async (req: Request, res: Response) => {
 
 export const userActiveAddresses = async (req: Request, res: Response) => {
   try {
-    let userId = req.user?.id?.toString(); 
+    const userId = req.user?.id?.toString();
     // const userId = (req as unknown as { userId: string }).userId;
+    console.log("Authenticated User ID:", userId, req.user);
 
     if (!userId || typeof userId !== "string") {
       return res.status(400).json({
@@ -187,11 +188,15 @@ export const userActiveAddresses = async (req: Request, res: Response) => {
       });
     }
 
+    // Get user details to include phoneNumber in response
+    const user = await userService.getUserById(userId);
+
     return res.status(200).json({
       success: true,
       message: "Addresses fetched successfully",
       data: addresses,
       count: addresses.length,
+      phoneNumber: user.phoneNumber,
     });
   } catch (error: unknown) {
     console.error("Error fetching user addresses:", error);
@@ -298,8 +303,7 @@ export const addEditAddress = async (req: Request, res: Response) => {
   // const userId = (req as unknown as { userId: string }).userId;
 
   const { addressId } = req.body;
-  let userId = req.user?.id?.toString(); 
-
+  const userId = req.user?.id?.toString();
 
   const {
     // addressId,
@@ -311,9 +315,21 @@ export const addEditAddress = async (req: Request, res: Response) => {
     zipCode,
     landmark,
     saveAs,
+    ownerName,
+    isDefault,
   } = req.body;
 
-  if (!userId || !houseNumber || !street || !state || !city || !zipCode) {
+  console.log("Add/Edit Address Request Body:", req.body);
+
+  if (
+    !userId ||
+    !houseNumber ||
+    !street ||
+    !state ||
+    !city ||
+    !zipCode ||
+    !ownerName
+  ) {
     return res.status(400).json({
       success: false,
       message: "All fields are required",
@@ -330,6 +346,8 @@ export const addEditAddress = async (req: Request, res: Response) => {
       zipCode,
       landmark,
       saveAs,
+      ownerName,
+      isDefault,
     });
 
     return res.status(200).json({
@@ -359,13 +377,20 @@ export const addEditAddress = async (req: Request, res: Response) => {
 };
 
 export const deleteUserAddress = async (req: Request, res: Response) => {
-  const userId = (req as unknown as { userId: string }).userId;
+  const userId = req.user?.id?.toString();
   const { addressId } = req.params;
 
   if (!addressId) {
     return res
       .status(400)
       .json({ success: false, error: "Address ID is required" });
+  }
+
+  if (!userId) {
+    return res.status(400).json({
+      success: false,
+      message: "User ID is required",
+    });
   }
 
   try {
