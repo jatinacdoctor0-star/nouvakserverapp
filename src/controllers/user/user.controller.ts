@@ -417,6 +417,49 @@ export const deleteUserAddress = async (req: Request, res: Response) => {
   }
 };
 
+// Set an address as default
+export const setDefaultAddress = async (req: Request, res: Response) => {
+  const userId = req.user?.id?.toString();
+  const { addressId } = req.params;
+
+  if (!addressId) {
+    return res
+      .status(400)
+      .json({ success: false, error: "Address ID is required" });
+  }
+
+  if (!userId) {
+    return res.status(400).json({
+      success: false,
+      message: "User ID is required",
+    });
+  }
+
+  try {
+    const result = await userService.setDefaultAddressService(
+      userId,
+      addressId,
+    );
+
+    return res.status(result.statusCode).json({
+      success: result.statusCode === 200,
+      message: result.message,
+      data: result.data,
+    });
+  } catch (error: unknown) {
+    let message = "Internal server error";
+
+    if (error instanceof Error) {
+      message = error.message;
+    }
+
+    return res.status(500).json({
+      success: false,
+      message,
+    });
+  }
+};
+
 export const getUserHomeScreenList = (req: Request, res: Response) => {
   try {
     const data = userService.getUserHomeScreenListService();

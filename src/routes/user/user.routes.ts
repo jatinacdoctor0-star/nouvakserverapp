@@ -25,8 +25,15 @@ import { userBrandListQuerySchema } from "../../validators/brand/brand.validator
 import { applyCouponSchema } from "../../validators/coupon/coupon.validator";
 import { bannerValidatorSchema } from "../../validators/homeBanner/homeBanner.validator";
 import { errorCodeListSchema } from "../../validators/brand/errorCode.validator";
-import { addToCartController, checkoutController, getCartController, getMyCartController, removeCartItemController, updateCartItemController } from "../../controllers/cart/cart.controller";
-import { productListController } from "../../controllers/shop/product.controller";
+import {
+  addToCartController,
+  checkoutController,
+  getCartController,
+  getMyCartController,
+  removeCartItemController,
+  updateCartItemController,
+} from "../../controllers/cart/cart.controller";
+// import { productListController } from "../../controllers/shop/product.controller";
 
 const router = Router();
 
@@ -60,7 +67,7 @@ router.put(
 router.delete("/user/delete/:id", userController.deleteUser);
 
 // User Addresses
-router.get("/user/addresses",authenticate, userController.userActiveAddresses);
+router.get("/user/addresses", authenticate, userController.userActiveAddresses);
 
 router.post(
   "/user/address/add-edit",
@@ -73,6 +80,13 @@ router.delete(
   "/user/address/delete/:addressId",
   authenticate,
   userController.deleteUserAddress,
+);
+
+// Set address as default
+router.put(
+  "/user/address/set-default/:addressId",
+  authenticate,
+  userController.setDefaultAddress,
 );
 
 // Home screen data
@@ -179,15 +193,20 @@ router.get(
   errorCodeController.errorCodeList,
 );
 
-router.post("/cart/add",function(req, res, next) {
-  console.log("Add to Cart Request Body:", req.body);
-  next();
-}, authenticate, addToCartController);
-router.get("/cartItem",authenticate, getCartController);
+router.post(
+  "/cart/add",
+  function (req, res, next) {
+    console.log("Add to Cart Request Body:", req.body);
+    next();
+  },
+  authenticate,
+  addToCartController,
+);
+router.get("/cartItem", authenticate, getCartController);
 router.patch("/item/:cartItemId", authenticate, updateCartItemController);
 router.delete("/item/:cartItemId", authenticate, removeCartItemController);
 
-router.get("/my-cart",  authenticate, getMyCartController);
+router.get("/my-cart", authenticate, getMyCartController);
 
 router.post("/cart/checkout", authenticate, checkoutController);
 

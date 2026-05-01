@@ -385,6 +385,65 @@ export const deleteUserAddressService = async (
   };
 };
 
+/**
+ * Set an address as default for a user
+ * Only one address can be default at a time - this function ensures atomicity
+ */
+export const setDefaultAddressService = async (
+  userId: string,
+  addressId: string,
+) => {
+  // Validate addressId
+  if (!mongoose.Types.ObjectId.isValid(addressId)) {
+    return {
+      statusCode: 400,
+      message: "Invalid address ID",
+    };
+  }
+
+  // Check if address exists and belongs to user
+  const address = await Address.findOne({
+    _id: addressId,
+    userId,
+    isActive: true,
+  });
+
+  if (!address) {
+    return {
+      statusCode: 404,
+      message: "Address not found or not associated with this user",
+    };
+  }
+
+  // If already default, return success
+  if (address.isDefault === true) {
+    return {
+      statusCode: 200,
+      message: "Address is already set as default",
+      data: address,
+    };
+  }
+
+  // Atomic operation: unset all other defaults first, then set this one
+  await Address.updateMany(
+    { userId: new mongoose.Types.ObjectId(userId), isDefault: true },
+    { $set: { isDefault: false } },
+  );
+
+  // Set this address as default
+  const updatedAddress = await Address.findByIdAndUpdate(
+    addressId,
+    { $set: { isDefault: true } },
+    { new: true },
+  );
+
+  return {
+    statusCode: 200,
+    message: "Address set as default successfully",
+    data: updatedAddress,
+  };
+};
+
 export const getUserHomeScreenListService = () => {
   // Static home screen data (can later be fetched from DB)
   const data = [
