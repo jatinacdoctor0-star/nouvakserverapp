@@ -16,5 +16,8 @@ export default defineConfig([
       },
       prettier, // turn off ESLint rules conflicting with Prettier
     ],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
   },
 ]);

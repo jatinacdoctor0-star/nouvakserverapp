@@ -2,26 +2,26 @@
 import { Types } from "mongoose";
 import { Cart } from "../../models/cart/cart.models";
 import { CartSubType, ICartItem } from "../../types/cart.types";
-import { createEnquiryService } from "../enquiry/enquiry.service";
-import { ICreateEnquiryPayload, IUserContext } from "../../types/enquiry.types";
-import User from "../../models/user/user.model";
+// import { createEnquiryService } from "../enquiry/enquiry.service";
+// import { ICreateEnquiryPayload, IUserContext } from "../../types/enquiry.types";
+// import User from "../../models/user/user.model";
 import Lead from "../../models/leads/leads.model";
 import { Consultancy } from "../../models/consultancy/consultancy.model";
 import { OldAcEnquiryDetail } from "../../models/enquiry/oldac.model";
 import Enquiry from "../../models/enquiry/enquiry.model";
 import { Booking } from "../../models/booking/booking.model";
 import Address from "../../models/user/address.model";
-const normalizeServiceType = (
-  type?: string,
-): "Sterilization" | "Repair" | "Installation" => {
-  const validTypes = ["Sterilization", "Repair", "Installation"];
+// const normalizeServiceType = (
+//   type?: string,
+// ): "Sterilization" | "Repair" | "Installation" => {
+//   const validTypes = ["Sterilization", "Repair", "Installation"];
 
-  if (type && validTypes.includes(type)) {
-    return type as "Sterilization" | "Repair" | "Installation";
-  }
+//   if (type && validTypes.includes(type)) {
+//     return type as "Sterilization" | "Repair" | "Installation";
+//   }
 
-  return "Repair"; // default fallback
-};
+//   return "Repair"; // default fallback
+// };
 
 /**
  * 🔥 ADD TO CART PAYLOAD
@@ -34,6 +34,7 @@ export interface AddToCartPayload {
 
   name: string;
   category: "AC" | "Boiler" | "Heat Pump";
+  serviceType?: "Sterilization" | "Repair" | "Installation";
 
   quantity?: number;
   unitPrice?: number;
@@ -61,48 +62,56 @@ export interface AddToCartPayload {
 /**
  * FIND CATEGORY INDEX
  */
-function findCategoryIndex(services: any[], category: string) {
-  return services.findIndex((s) => s.category === category);
-}
+// function findCategoryIndex(services: any[], category: string) {
+//   return services.findIndex((s) => s.category === category);
+// }
 
-function findMatchingItemIndex(items: ICartItem[], payload: AddToCartPayload) {
-  return items.findIndex((i) => {
-    if (payload.type === "BOOKING") {
-      return (
-        i.type === "BOOKING" &&
-        i.serviceId?.toString() === payload.serviceId &&
-        i.attributes?.variant === payload.attributes?.variant
-      );
-    }
+// function findMatchingItemIndex(items: ICartItem[], payload: AddToCartPayload) {
+//   return items.findIndex((i) => {
+//     if (payload.type === "BOOKING") {
+//       return (
+//         i.type === "BOOKING" &&
+//         i.serviceId?.toString() === payload.serviceId &&
+//         i.attributes?.variant === payload.attributes?.variant
+//       );
+//     }
 
-    if (payload.type === "QUOTE_REQUEST") {
-      if (payload.subType === "OLD_AC") {
-        return (
-          i.subType === "OLD_AC" &&
-          i.meta?.brand === payload.meta?.brand &&
-          i.meta?.model === payload.meta?.model
-        );
-      }
-      if (payload.subType === "AMC") {
-        return (
-          i.subType === "AMC" && i.meta?.planType === payload.meta?.planType
-        );
-      }
-      return i.subType === payload.subType;
-    }
+//     if (payload.type === "QUOTE_REQUEST") {
+//       if (payload.subType === "OLD_AC") {
+//         return (
+//           i.subType === "OLD_AC" &&
+//           i.meta?.brand === payload.meta?.brand &&
+//           i.meta?.model === payload.meta?.model
+//         );
+//       }
+//       if (payload.subType === "AMC") {
+//         return (
+//           i.subType === "AMC" && i.meta?.planType === payload.meta?.planType
+//         );
+//       }
+//       return i.subType === payload.subType;
+//     }
 
-    return false;
-  });
-}
+//     return false;
+//   });
+// }
 
 export const addToCartService = async (
   userId: string,
   payload: AddToCartPayload,
 ) => {
+  if (
+    !payload.name ||
+    typeof payload.name !== "string" ||
+    !payload.name.trim()
+  ) {
+    throw new Error("Item name is required and cannot be empty");
+  }
+
   let cart = await Cart.findOne({ userId, isActive: true });
   cart ??= new Cart({ userId: new Types.ObjectId(userId) });
 
-  const findUser = await User.findById(userId);
+  // const findUser = await User.findById(userId);
 
   const validSubTypes: CartSubType[] = [
     "INSTALLATION",
@@ -129,18 +138,15 @@ export const addToCartService = async (
   }
 
   const quantity = payload.quantity ?? 1;
-  const unitPrice =
-    payload.type === "BOOKING" ? (payload.unitPrice ?? 0) : 0;
+  const unitPrice = payload.type === "BOOKING" ? (payload.unitPrice ?? 0) : 0;
 
   const isSameItem = (item: ICartItem) => {
     return (
       item.type === payload.type &&
       String(item.serviceId || "") === String(payload.serviceId || "") &&
       item.attributes.categoryType === payload.attributes.categoryType &&
-      (item.attributes.subType || "") ===
-        (payload.attributes.subType || "") &&
-      (item.attributes.variant || "") ===
-        (payload.attributes.variant || "")
+      (item.attributes.subType || "") === (payload.attributes.subType || "") &&
+      (item.attributes.variant || "") === (payload.attributes.variant || "")
     );
   };
 
@@ -161,6 +167,22 @@ export const addToCartService = async (
     if (existingItem) {
       existingItem.quantity += quantity;
       existingItem.totalPrice = existingItem.quantity * existingItem.unitPrice;
+      // Patch: Update name and serviceType if missing or empty
+      if (
+        !existingItem.name ||
+        typeof existingItem.name !== "string" ||
+        !existingItem.name.trim()
+      ) {
+        existingItem.name = payload.name;
+      }
+      if (
+        payload.serviceType &&
+        (!existingItem.serviceType ||
+          typeof existingItem.serviceType !== "string" ||
+          !existingItem.serviceType.trim())
+      ) {
+        existingItem.serviceType = payload.serviceType;
+      }
     } else {
       const newItem: ICartItem = {
         type: payload.type,
@@ -168,7 +190,8 @@ export const addToCartService = async (
         ...(payload.serviceId && {
           serviceId: new Types.ObjectId(payload.serviceId),
         }),
-        name: findUser?.name || "",
+        name: payload.name,
+        ...(payload.serviceType && { serviceType: payload.serviceType }),
         quantity,
         unitPrice,
         totalPrice: quantity * unitPrice,
@@ -186,9 +209,7 @@ export const addToCartService = async (
       items.push(newItem);
     }
   } else {
-    const existingItem = cart.quoteRequests.find((item) =>
-      isSameItem(item),
-    );
+    const existingItem = cart.quoteRequests.find((item) => isSameItem(item));
 
     if (existingItem) {
       existingItem.quantity += quantity;
@@ -196,7 +217,7 @@ export const addToCartService = async (
       const newItem: ICartItem = {
         type: payload.type,
         ...(subType && { subType }),
-        name: findUser?.name || "",
+        name: payload.name,
         quantity,
         unitPrice: 0,
         totalPrice: 0,
@@ -437,7 +458,7 @@ export const checkoutService = async (
     saveAs: address.saveAs,
   };
 
-  let result: any = {
+  const result: any = {
     booking: null,
     enquiries: [],
   };
@@ -454,27 +475,50 @@ export const checkoutService = async (
       },
     });
 
+    // Log cart services and items for debugging
+    console.log(
+      "Cart services at checkout:",
+      JSON.stringify(cart.services, null, 2),
+    );
+
     const categoryMap = new Map();
 
-    bookingItems.forEach((item: any) => {
-      if (!categoryMap.has(item.category)) {
-        categoryMap.set(item.category, {
-          category: item.category,
-          items: [],
-        });
+    cart.services.forEach((service: any, idx: number) => {
+      if (!service.category) {
+        throw new Error(
+          `Cart service at index ${idx} is missing required field: category`,
+        );
       }
-
-      categoryMap.get(item.category).items.push({
-        serviceId: item.serviceId,
-        name: item.name,
-        serviceType: item.serviceType,
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        attributes: {
-          type: item.attributes?.categoryType,
-          subType: item.attributes?.subType,
-          variant: item.attributes?.variant,
-        },
+      service.items.forEach((item: any, itemIdx: number) => {
+        if (!item.name) {
+          throw new Error(
+            `Cart service[${idx}].items[${itemIdx}] is missing required field: name`,
+          );
+        }
+        if (!item.serviceType) {
+          throw new Error(
+            `Cart service[${idx}].items[${itemIdx}] is missing required field: serviceType`,
+          );
+        }
+        if (!categoryMap.has(service.category)) {
+          categoryMap.set(service.category, {
+            category: service.category,
+            items: [],
+          });
+        }
+        categoryMap.get(service.category).items.push({
+          serviceId: item.serviceId,
+          name: item.name,
+          serviceType: item.serviceType,
+          quantity: item.quantity ?? 1,
+          unitPrice: item.unitPrice ?? 0,
+          totalPrice: (item.quantity ?? 1) * (item.unitPrice ?? 0),
+          attributes: {
+            type: item.attributes?.categoryType ?? item.attributes?.type ?? "",
+            subType: item.attributes?.subType ?? "",
+            variant: item.attributes?.variant ?? "",
+          },
+        });
       });
     });
 

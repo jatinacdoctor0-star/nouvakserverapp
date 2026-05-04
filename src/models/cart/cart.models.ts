@@ -1,4 +1,4 @@
-import { Schema, model, Types, HydratedDocument } from "mongoose";
+import { Schema, model, HydratedDocument } from "mongoose";
 import { ICart, ICartItem, ICartService } from "../../types/cart.types";
 
 type CartDocument = HydratedDocument<ICart>;
@@ -12,12 +12,26 @@ const cartItemSchema = new Schema<ICartItem>(
     subType: {
       type: String,
       enum: [
-        "INSTALLATION", "REPAIR", "SERVICE", "COMPRESSOR", "GAS_CHARGING",
-        "COPPER_PIPING", "AMC", "OLD_AC", "OTHER", "PURCHASE_LEAD", "FREE_CONSULTATION",
+        "INSTALLATION",
+        "STERILIZATION",
+        "REPAIR",
+        "SERVICE",
+        "COMPRESSOR",
+        "GAS_CHARGING",
+        "COPPER_PIPING",
+        "AMC",
+        "OLD_AC",
+        "OTHER",
+        "PURCHASE_LEAD",
+        "FREE_CONSULTATION",
       ],
     },
     serviceId: { type: Schema.Types.ObjectId, ref: "Service" },
     name: { type: String, trim: true },
+    serviceType: {
+      type: String,
+      enum: ["Sterilization", "Repair", "Installation"],
+    },
     quantity: { type: Number, default: 1, min: 1 },
     unitPrice: { type: Number, default: 0, min: 0 },
     totalPrice: { type: Number, default: 0, min: 0 },
@@ -36,7 +50,7 @@ const cartItemSchema = new Schema<ICartItem>(
       notes: String,
     },
   },
-  { _id: true }
+  { _id: true },
 );
 
 /**
@@ -44,10 +58,19 @@ const cartItemSchema = new Schema<ICartItem>(
  */
 const cartCategorySchema = new Schema<ICartService>(
   {
-    category: { type: String, enum: ["AC", "Boiler", "Heat Pump"], required: true },
+    category: {
+      type: String,
+      enum: [
+        "AC",
+        "Boiler",
+        "Heat Pump (water to air)",
+        "Heat Pump (Air to Air)",
+      ],
+      required: true,
+    },
     items: { type: [cartItemSchema], default: [] },
   },
-  { _id: false }
+  { _id: false },
 );
 
 /**
@@ -55,7 +78,12 @@ const cartCategorySchema = new Schema<ICartService>(
  */
 const cartSchema = new Schema<ICart>(
   {
-    userId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    userId: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
 
     // BOOKING ITEMS
     services: { type: [cartCategorySchema], default: [] },
@@ -77,7 +105,7 @@ const cartSchema = new Schema<ICart>(
 
     isActive: { type: Boolean, default: true },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 /**

@@ -48,11 +48,12 @@ export interface ICartItemMeta {
  * CART ITEM
  */
 export interface ICartItem {
-  type: CartMainType;     // BOOKING | QUOTE_REQUEST
+  type: CartMainType; // BOOKING | QUOTE_REQUEST
   subType?: CartSubType;
 
   serviceId?: Types.ObjectId; // <-- make optional
   name?: string;
+  serviceType?: "Sterilization" | "Repair" | "Installation";
 
   quantity: number;
   unitPrice: number;
@@ -76,8 +77,8 @@ export interface ICartService {
 export interface ICart {
   userId: Types.ObjectId;
 
-  services: ICartService[];        // BOOKING items
-  quoteRequests: ICartItem[];      // QUOTE_REQUEST items (separate array)
+  services: ICartService[]; // BOOKING items
+  quoteRequests: ICartItem[]; // QUOTE_REQUEST items (separate array)
 
   itemTotal: number;
   discount: number;

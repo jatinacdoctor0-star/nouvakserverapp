@@ -8,12 +8,12 @@ import {
   AddToCartPayload,
   checkoutService,
 } from "../../services/cart/cart.service";
-import Lead from "../../models/leads/leads.model";
-import { Consultancy } from "../../models/consultancy/consultancy.model";
-import { OldAcEnquiryDetail } from "../../models/enquiry/oldac.model";
-import Enquiry from "../../models/enquiry/enquiry.model";
-import Address from "../../models/user/address.model";
-import { Cart } from "../../models/cart/cart.models";
+// import Lead from "../../models/leads/leads.model";
+// import { Consultancy } from "../../models/consultancy/consultancy.model";
+// import { OldAcEnquiryDetail } from "../../models/enquiry/oldac.model";
+// import Enquiry from "../../models/enquiry/enquiry.model";
+// import Address from "../../models/user/address.model";
+// import { Cart } from "../../models/cart/cart.models";
 
 /**
  * ➕ ADD TO CART
@@ -22,8 +22,10 @@ export const addToCartController = async (
   req: Request,
   res: Response,
 ): Promise<Response> => {
+  console.log("---------");
   try {
     const userId = req.user?.id?.toString();
+    console.log("add to cart request received", { userId, body: req.body });
     if (!userId) {
       return res.status(401).json({ success: false, message: "Unauthorized" });
     }
@@ -81,6 +83,7 @@ export const addToCartController = async (
       ...(subType && { subType }),
       name,
       category,
+      ...(serviceType && { serviceType }),
       quantity,
       attributes: {
         categoryType: attributes.categoryType,
@@ -211,13 +214,11 @@ export const getMyCartController = async (
 
     const cart = await getCartService(userId);
 
-    return res
-      .status(200)
-      .json({
-        success: true,
-        message: "Cart fetched successfully",
-        data: cart,
-      });
+    return res.status(200).json({
+      success: true,
+      message: "Cart fetched successfully",
+      data: cart,
+    });
   } catch (error: any) {
     return res.status(500).json({
       success: false,
@@ -228,10 +229,11 @@ export const getMyCartController = async (
 
 export const checkoutController = async (
   req: Request,
-  res: Response
+  res: Response,
 ): Promise<Response> => {
   try {
     const userId = req.user?.id?.toString();
+    console.log("cart checkout requestd");
 
     if (!userId) {
       return res.status(401).json({
@@ -268,12 +270,10 @@ export const checkoutController = async (
       data: result,
     });
   } catch (error: any) {
+    console.log(error.message);
     return res.status(500).json({
       success: false,
       message: error.message || "Checkout failed",
     });
   }
 };
-
-
-

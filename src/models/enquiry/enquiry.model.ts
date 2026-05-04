@@ -39,7 +39,10 @@ export interface IEnquiry extends Document {
   details?: {
     serviceDetails?: IServiceDetail[];
     propertyType?: "RESIDENTIAL" | "COMMERCIAL";
-    condensorLocation?: "WALL_MOUNTED_LOW" | "WALL_MOUNTED_HIGH" | "FLOOR_MOUNTED";
+    condensorLocation?:
+      | "WALL_MOUNTED_LOW"
+      | "WALL_MOUNTED_HIGH"
+      | "FLOOR_MOUNTED";
   };
 
   type: "BOOKING" | "QUOTE_REQUEST";
@@ -47,6 +50,7 @@ export interface IEnquiry extends Document {
   subType?:
     | "INSTALLATION"
     | "REPAIR"
+    | "STERILIZATION"
     | "SERVICE"
     | "COMPRESSOR"
     | "GAS_CHARGING"
@@ -139,6 +143,7 @@ const enquirySchema = new Schema<IEnquiry>(
       enum: [
         "INSTALLATION",
         "REPAIR",
+        "STERILIZATION",
         "SERVICE",
         "COMPRESSOR",
         "GAS_CHARGING",
@@ -221,7 +226,7 @@ const enquirySchema = new Schema<IEnquiry>(
   {
     timestamps: true,
     versionKey: false,
-  }
+  },
 );
 
 const Enquiry = model<IEnquiry>("Enquiry", enquirySchema);
