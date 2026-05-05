@@ -8,12 +8,14 @@ import Address from "../../models/user/address.model";
 import Enquiry from "../../models/enquiry/enquiry.model";
 import { Service } from "../../models/service/service.model";
 import { Booking } from "../../models/booking/booking.model";
+import { IAMC } from "../../models/enquiry/amc.model";
 import User from "../../models/user/user.model";
 import { Notification } from "../../models/notification/notification.model";
 
 import { handleOldBoilerEnquiry } from "../../utils/oldBoiler";
 import { sendPushNotification } from "../../utils/notification";
 import { BookingDocument } from "../../types/booking.types";
+import { handleAMCEnquiry } from "../../utils/amc";
 
 /* ================= TYPES ================= */
 
@@ -138,6 +140,31 @@ export const createEnquiryService = async (
 
     // newEnquiry.oldBoilersDetailsId = result.oldBoilerDoc._id; // ✅ IMPORTANT
     newEnquiry.noOfBoilers = result.noOfBoilers;
+
+    await newEnquiry.save();
+  }
+
+  /* -------- AMC -------- */
+
+  let amcDoc: IAMC | null = null;
+
+  if (subType === "AMC") {
+    if (!body.amcDetails) {
+      throw new Error("AMC_DETAILS_REQUIRED");
+    }
+
+    const result = await handleAMCEnquiry({
+      enquiryId: newEnquiry._id as Types.ObjectId,
+      userId: user_id,
+      amc: body.amcDetails,
+    });
+
+    amcDoc = result.amcDoc;
+
+    newEnquiry.amcDetailsId = result.amcDoc._id as Types.ObjectId;
+
+    // Optional analytics
+    newEnquiry.noOfAc = result.totalUnits;
 
     await newEnquiry.save();
   }
@@ -274,6 +301,7 @@ export const createEnquiryService = async (
   return {
     enquiry: newEnquiry,
     oldBoilerDetails: oldBoilerDoc,
+    amcDetails: amcDoc,
     bookingDetails: bookingData,
   };
 };

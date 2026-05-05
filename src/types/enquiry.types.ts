@@ -1,7 +1,7 @@
 import { Types } from "mongoose";
 import { IOldBoilerDetail } from "../utils/oldBoiler";
 
-export type EnquirySubType = "OLD_BOILER" | "COPPER_PIPING" | "BOOKING";
+export type EnquirySubType = "OLD_BOILER" | "COPPER_PIPING" | "BOOKING" | "AMC";
 
 export interface IServiceItem {
   service_id: Types.ObjectId | string;
@@ -16,6 +16,27 @@ export interface ICopperPipingDetails {
   pipeLength: number;
   additionalNotes?: string;
   images: string[];
+}
+
+/* ---------- AMC TYPES ---------- */
+
+export interface IAMCItem {
+  type: string;
+  quantity: number;
+}
+
+export interface IAMCCategory {
+  category: string;
+  items: IAMCItem[];
+}
+
+export interface IAMCPayload {
+  place?: string;
+  comment?: string;
+  username?: string;
+  phoneNumber?: string;
+  address?: string;
+  categoryDetails: IAMCCategory[];
 }
 
 // export interface IOldBoilerDetail {
@@ -50,6 +71,7 @@ export interface ICreateEnquiryPayload {
 
   oldBoilerDetails?: IOldBoilerDetail[];
   copperPipingDetails?: ICopperPipingDetails;
+  amcDetails?: IAMCPayload;
 
   serviceDetails: IServiceInput[];
   amount?: number;

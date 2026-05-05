@@ -63,6 +63,7 @@ export interface IEnquiry extends Document {
 
   bookingId?: Types.ObjectId;
   oldBoilersDetailsId?: Types.ObjectId;
+  amcDetailsId?: Types.ObjectId;
 
   addressDetails: IAddressDetails;
 
@@ -167,7 +168,10 @@ const enquirySchema = new Schema<IEnquiry>(
       type: Schema.Types.ObjectId,
       ref: "OldBoilerEnquiryDetail",
     },
-
+    amcDetailsId: {
+      type: Schema.Types.ObjectId,
+      ref: "AMC",
+    },
     addressDetails: {
       house: { type: String },
       street: { type: String, required: true },
