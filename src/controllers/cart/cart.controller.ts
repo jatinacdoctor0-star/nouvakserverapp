@@ -66,12 +66,12 @@ export const addToCartController = async (
       }
     }
 
-    // OLD_AC validation
-    if (itemType === "OLD_AC") {
+    // OLD_BOILER validation
+    if (itemType === "OLD_BOILER") {
       if (!meta?.brand && !meta?.model) {
         return res.status(400).json({
           success: false,
-          message: "OLD_AC requires at least brand or model",
+          message: "OLD_BOILER requires at least brand or model",
         });
       }
     }

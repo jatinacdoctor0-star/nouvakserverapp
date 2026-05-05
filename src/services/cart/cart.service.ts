@@ -7,7 +7,7 @@ import { CartSubType, ICartItem } from "../../types/cart.types";
 // import User from "../../models/user/user.model";
 import Lead from "../../models/leads/leads.model";
 import { Consultancy } from "../../models/consultancy/consultancy.model";
-import { OldAcEnquiryDetail } from "../../models/enquiry/oldac.model";
+import { OldBoilerEnquiryDetail } from "../../models/enquiry/oldBoiler.model";
 import Enquiry from "../../models/enquiry/enquiry.model";
 import { Booking } from "../../models/booking/booking.model";
 import Address from "../../models/user/address.model";
@@ -77,9 +77,9 @@ export interface AddToCartPayload {
 //     }
 
 //     if (payload.type === "QUOTE_REQUEST") {
-//       if (payload.subType === "OLD_AC") {
+//       if (payload.subType === "OLD_BOILER") {
 //         return (
-//           i.subType === "OLD_AC" &&
+//           i.subType === "OLD_BOILER" &&
 //           i.meta?.brand === payload.meta?.brand &&
 //           i.meta?.model === payload.meta?.model
 //         );
@@ -122,7 +122,7 @@ export const addToCartService = async (
     "GAS_CHARGING",
     "COPPER_PIPING",
     "AMC",
-    "OLD_AC",
+    "OLD_BOILER",
     "OTHER",
     "PURCHASE_LEAD",
     "FREE_CONSULTATION",
@@ -330,7 +330,7 @@ export const updateCartItemService = async (
     "GAS_CHARGING",
     "COPPER_PIPING",
     "AMC",
-    "OLD_AC",
+    "OLD_BOILER",
     "OTHER",
     "PURCHASE_LEAD",
     "FREE_CONSULTATION",
@@ -560,21 +560,21 @@ export const checkoutService = async (
       status: "REQUESTED",
     });
 
-    if (subType === "OLD_AC") {
-      const oldAcDetails = items.map((item: any) => ({
+    if (subType === "OLD_BOILER") {
+      const oldBoilerDetails = items.map((item: any) => ({
         brand: item.meta?.brand,
         model: item.meta?.model,
-        acType: item.meta?.acType,
-        tonnage: item.meta?.tonnage,
+        boilerType: item.meta?.boilerType,
+        capacity: item.meta?.capacity,
         age: item.meta?.age,
         condition: item.meta?.condition,
         technology: item.meta?.technology,
         photos: item.meta?.photos || [],
       }));
 
-      await OldAcEnquiryDetail.create({
+      await OldBoilerEnquiryDetail.create({
         enquiryId: enquiry._id,
-        oldAcDetails,
+        oldBoilerDetails,
       });
     }
 

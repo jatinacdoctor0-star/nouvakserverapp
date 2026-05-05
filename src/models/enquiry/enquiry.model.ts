@@ -56,12 +56,13 @@ export interface IEnquiry extends Document {
     | "GAS_CHARGING"
     | "COPPER_PIPING"
     | "AMC"
-    | "OLD_AC"
+    | "OLD_BOILER"
     | "OTHER"
     | "PURCHASE_LEAD"
     | "FREE_CONSULTATION";
 
   bookingId?: Types.ObjectId;
+  oldBoilersDetailsId?: Types.ObjectId;
 
   addressDetails: IAddressDetails;
 
@@ -89,6 +90,8 @@ export interface IEnquiry extends Document {
   assignedTo?: Types.ObjectId;
 
   noOfAc?: number;
+
+  noOfBoilers?: number;
 
   createdAt?: Date;
   updatedAt?: Date;
@@ -149,7 +152,7 @@ const enquirySchema = new Schema<IEnquiry>(
         "GAS_CHARGING",
         "COPPER_PIPING",
         "AMC",
-        "OLD_AC",
+        "OLD_BOILER",
         "OTHER",
         "PURCHASE_LEAD",
         "FREE_CONSULTATION",
@@ -159,6 +162,10 @@ const enquirySchema = new Schema<IEnquiry>(
     bookingId: {
       type: Schema.Types.ObjectId,
       ref: "Booking",
+    },
+    oldBoilersDetailsId: {
+      type: Schema.Types.ObjectId,
+      ref: "OldBoilerEnquiryDetail",
     },
 
     addressDetails: {
@@ -219,6 +226,11 @@ const enquirySchema = new Schema<IEnquiry>(
     },
 
     noOfAc: {
+      type: Number,
+      default: 0,
+    },
+
+    noOfBoilers: {
       type: Number,
       default: 0,
     },

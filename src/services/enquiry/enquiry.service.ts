@@ -1,3 +1,5 @@
+// import { OldBoilerEnquiryDetail } from "../../models/enquiry/oldBoiler.model";
+
 import moment from "moment";
 import { Types, FilterQuery } from "mongoose";
 
@@ -9,7 +11,7 @@ import { Booking } from "../../models/booking/booking.model";
 import User from "../../models/user/user.model";
 import { Notification } from "../../models/notification/notification.model";
 
-import { handleOldAcEnquiry } from "../../utils/oldAc";
+import { handleOldBoilerEnquiry } from "../../utils/oldBoiler";
 import { sendPushNotification } from "../../utils/notification";
 import { BookingDocument } from "../../types/booking.types";
 
@@ -41,19 +43,19 @@ interface IServiceItem {
   };
 }
 
-interface IServiceInput {
-  serviceId: Types.ObjectId | string;
+// interface IServiceInput {
+//   serviceId: Types.ObjectId | string;
 
-  serviceType?: "Sterilization" | "Repair" | "Installation";
+//   serviceType?: "Sterilization" | "Repair" | "Installation";
 
-  quantity?: number;
+//   quantity?: number;
 
-  attributes?: {
-    type?: "AC" | "Boiler" | "Heat Pump";
-    subType?: string;
-    variant?: string;
-  };
-}
+//   attributes?: {
+//     type?: "AC" | "Boiler" | "Heat Pump";
+//     subType?: string;
+//     variant?: string;
+//   };
+// }
 
 interface IGetEnquiryServiceInput {
   userId: string;
@@ -84,7 +86,7 @@ export const createEnquiryService = async (
     addressId,
     slot,
     date,
-    oldAcDetails,
+    oldBoilerDetails,
     subType,
     serviceDetails,
     order_id,
@@ -119,21 +121,24 @@ export const createEnquiryService = async (
     status: "REQUESTED",
   });
 
-  /* -------- OLD AC -------- */
-  let oldAcDoc: Record<string, unknown> | null = null;
+  /* -------- OLD BOILER -------- */
+  let oldBoilerDoc: Record<string, unknown> | null = null;
 
-  if (subType === "OLD_AC") {
-    if (!Array.isArray(oldAcDetails) || !oldAcDetails.length) {
-      throw new Error("OLD_AC_DETAILS_REQUIRED");
+  if (subType === "OLD_BOILER") {
+    if (!Array.isArray(oldBoilerDetails) || !oldBoilerDetails.length) {
+      throw new Error("OLD_BOILER_DETAILS_REQUIRED");
     }
 
-    const result = await handleOldAcEnquiry({
+    const result = await handleOldBoilerEnquiry({
       enquiryId: newEnquiry._id as Types.ObjectId,
-      oldAcDetails,
+      oldBoilerDetails,
     });
 
-    oldAcDoc = result.oldAcDoc.toObject();
-    newEnquiry.noOfAc = result.noOfAc;
+    oldBoilerDoc = result.oldBoilerDoc.toObject();
+
+    // newEnquiry.oldBoilersDetailsId = result.oldBoilerDoc._id; // ✅ IMPORTANT
+    newEnquiry.noOfBoilers = result.noOfBoilers;
+
     await newEnquiry.save();
   }
 
@@ -268,7 +273,7 @@ export const createEnquiryService = async (
 
   return {
     enquiry: newEnquiry,
-    oldAcDetails: oldAcDoc,
+    oldBoilerDetails: oldBoilerDoc,
     bookingDetails: bookingData,
   };
 };
@@ -328,3 +333,53 @@ export const getEnquiryByIdService = async (enquiryId: string) => {
 
   return enquiry[0] || null;
 };
+
+/**
+ * CREATE OLD BOILER ENQUIRY (USER)
+ */
+// export const createOldBoilerEnquiryService = async (
+//   body: {
+//     oldBoilerDetails: any[];
+//     date: string;
+//     slot: "FIRST_HALF" | "SECOND_HALF";
+//   },
+//   user: IUserContext
+// ) => {
+//   const formattedDate = moment().format("DDMMYYYY");
+//   const { oldBoilerDetails, date, slot } = body;
+//   const user_id = user?._id;
+//   if (!user_id) throw new Error("USER_ID_REQUIRED");
+//   if (!oldBoilerDetails || !Array.isArray(oldBoilerDetails) || !oldBoilerDetails.length) {
+//     throw new Error("OLD_BOILER_DETAILS_REQUIRED");
+//   }
+//   if (!slot) throw new Error("SLOT_REQUIRED");
+//   if (!date || isNaN(new Date(date).getTime())) {
+//     throw new Error("INVALID_DATE");
+//   }
+
+//   // Create Enquiry
+//   const countTotalEnquiry = await Enquiry.countDocuments();
+//   const enquiryId = `ACDEQ${formattedDate}-${countTotalEnquiry + 1}`;
+//   const newEnquiry = await Enquiry.create({
+//     user_id,
+//     enquiryId,
+//     schedule: {
+//       slot,
+//       date: new Date(date),
+//     },
+//     type: "QUOTE_REQUEST",
+//     subType: "OLD_BOILER",
+//     status: "REQUESTED",
+//   });
+
+//   // Create Old Boiler Detail
+//   const oldBoilerDoc = await OldBoilerEnquiryDetail.create({
+//     enquiryId: newEnquiry._id,
+//     oldBoilerDetails,
+//   });
+
+//   return {
+//     enquiry: newEnquiry,
+//     oldBoilerDetails: oldBoilerDoc,
+//   };
+// };

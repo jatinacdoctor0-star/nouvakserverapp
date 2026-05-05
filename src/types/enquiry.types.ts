@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
+import { IOldBoilerDetail } from "../utils/oldBoiler";
 
-export type EnquirySubType = "OLD_AC" | "COPPER_PIPING" | "BOOKING";
+export type EnquirySubType = "OLD_BOILER" | "COPPER_PIPING" | "BOOKING";
 
 export interface IServiceItem {
   service_id: Types.ObjectId | string;
@@ -17,15 +18,20 @@ export interface ICopperPipingDetails {
   images: string[];
 }
 
-export interface IOldAcDetails {
-  brand?: string;
-  tonnage?: number;
-  images?: string[];
-}
- interface IServiceInput {
+// export interface IOldBoilerDetail {
+//   brand?: string;
+//   model?: string;
+//   boilerType?: string;
+//   capacity?: string;
+//   age?: string;
+//   condition?: string;
+//   technology?: string;
+//   photos?: string[];
+// }
+interface IServiceInput {
   service_id: Types.ObjectId | string;
 
-  serviceType?: "Sterilization" | "Repair" | "Installation"; 
+  serviceType?: "Sterilization" | "Repair" | "Installation";
 
   quantity?: number;
 
@@ -42,7 +48,7 @@ export interface ICreateEnquiryPayload {
   name?: string;
   subType: EnquirySubType;
 
-  oldAcDetails?: IOldAcDetails;
+  oldBoilerDetails?: IOldBoilerDetail[];
   copperPipingDetails?: ICopperPipingDetails;
 
   serviceDetails: IServiceInput[];

@@ -17,7 +17,7 @@ export type CartSubType =
   | "GAS_CHARGING"
   | "COPPER_PIPING"
   | "AMC"
-  | "OLD_AC"
+  | "OLD_BOILER"
   | "OTHER"
   | "PURCHASE_LEAD"
   | "FREE_CONSULTATION";

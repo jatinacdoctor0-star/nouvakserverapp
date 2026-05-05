@@ -16,6 +16,7 @@ import {
 const validTypes = ["USER", "TECHNICIAN"] as const;
 type AppType = (typeof validTypes)[number];
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const validScreens = ["HOME", "STERILIZATION"] as const;
 type Screen = (typeof validScreens)[number];
 
@@ -24,9 +25,9 @@ const isValidAppType = (type: unknown): type is AppType => {
   return typeof type === "string" && validTypes.includes(type as AppType);
 };
 
-const isValidScreen = (screen: unknown): screen is Screen => {
-  return typeof screen === "string" && validScreens.includes(screen as Screen);
-};
+// const isValidScreen = (screen: unknown): screen is Screen => {
+//   return typeof screen === "string" && validScreens.includes(screen as Screen);
+// };
 
 // --------------------
 // GET HOME SCREEN
@@ -36,7 +37,9 @@ export const getHomeScreen = async (
   res: Response,
 ): Promise<Response> => {
   try {
-    let { type, screen } = req.query;
+    // let { type, screen } = req.query;
+    let { screen } = req.query;
+    const { type } = req.query;
 
     if (!isValidAppType(type)) {
       return res.status(400).json({
@@ -49,14 +52,19 @@ export const getHomeScreen = async (
       screen = "STERILIZATION";
     }
 
-    if(screen === "INSTALLATION"){
+    if (screen === "INSTALLATION") {
       screen = "STERILIZATION";
     }
 
-    const data = await getHomeScreenService(
-      type,
-      screen as Screen,
-    );
+    if (screen === "OLD_BOILER") {
+      screen = "STERILIZATION";
+    }
+
+    if (screen === "AMC") {
+      screen = "STERILIZATION";
+    }
+
+    const data = await getHomeScreenService(type, screen as Screen);
 
     return res.status(200).json({
       success: true,
@@ -72,7 +80,6 @@ export const getHomeScreen = async (
     });
   }
 };
-
 
 // --------------------
 // CREATE
@@ -113,6 +120,7 @@ export const getHomeConfigList = async (req: Request, res: Response) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
+      error: error instanceof Error ? error.message : "Failed to fetch configs",
       message: "Failed to fetch configs",
     });
   }
@@ -179,13 +187,12 @@ export const updateHomeConfig = async (req: Request, res: Response) => {
 export const deleteHomeConfig = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
-     if (!id) {
+    if (!id) {
       return res.status(400).json({
         success: false,
         message: "Missing id param",
       });
     }
-
 
     const data = await deleteHomeConfigService(id);
 
