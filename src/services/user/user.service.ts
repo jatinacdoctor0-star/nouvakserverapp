@@ -87,6 +87,7 @@ export const getUserById = async (id: string) => {
 
 // UPDATE USER
 export const updateUser = async (id: string, updateData: Partial<IUser>) => {
+  console.log("update data", updateData.profilePhoto);
   const user = await User.findByIdAndUpdate(id, updateData, { new: true });
   if (!user) throw new Error("User not found or update failed");
   return user;

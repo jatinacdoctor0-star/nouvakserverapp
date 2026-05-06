@@ -98,11 +98,30 @@ export const createEnquiryService = async (
 
   if (!user_id) throw new Error("USER_ID_REQUIRED");
   if (!addressId) throw new Error("ADDRESS_REQUIRED");
-  if (!slot) throw new Error("SLOT_REQUIRED");
+  // if (!slot) throw new Error("SLOT_REQUIRED");
 
-  if (!date || isNaN(new Date(date).getTime())) {
-    throw new Error("INVALID_DATE");
+  // if (!date || isNaN(new Date(date).getTime())) {
+  //   throw new Error("INVALID_DATE");
+  // }
+
+  const subTypesWithoutSchedule = ["AMC", "OLD_BOILER", "FREE_CONSULTATION"];
+
+  const requiresSchedule = !subTypesWithoutSchedule.includes(subType);
+
+  if (requiresSchedule) {
+    if (!slot) throw new Error("SLOT_REQUIRED");
+
+    if (!date || isNaN(new Date(date).getTime())) {
+      throw new Error("INVALID_DATE");
+    }
   }
+
+  const scheduleData = requiresSchedule
+    ? {
+        slot,
+        date: new Date(date),
+      }
+    : undefined;
 
   const address = await Address.findById(addressId).lean();
   if (!address) throw new Error("INVALID_ADDRESS");
@@ -114,10 +133,11 @@ export const createEnquiryService = async (
     user_id,
     enquiryId,
     addressDetails: address,
-    schedule: {
-      slot,
-      date: new Date(date),
-    },
+    // schedule: {
+    //   slot,
+    //   date: new Date(date),
+    // },
+    ...(scheduleData && { schedule: scheduleData }),
     type: "QUOTE_REQUEST",
     subType,
     status: "REQUESTED",

@@ -71,7 +71,8 @@ export const loginRegisterUser = async (
 // GET USER BY ID
 export const getUserById = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    // const { id } = req.params;
+    const id = req.user?.id?.toString();
     if (!id) {
       return res
         .status(400)
@@ -90,8 +91,10 @@ export const getUserById = async (req: Request, res: Response) => {
 
 // UPDATE USER
 export const updateUser = async (req: Request, res: Response) => {
+  console.log("controller request", req.body);
   try {
-    const { id } = req.params;
+    // const { id } = req.params;
+    const id = req.user?.id?.toString();
     if (!id) {
       return res
         .status(400)

@@ -3,6 +3,8 @@ import Joi from "joi";
 export const updateUserSchema = Joi.object({
   name: Joi.string().optional(),
   email: Joi.string().email().optional(),
+  profilePhoto: Joi.string().optional(),
+  gender: Joi.string().optional(),
   isActive: Joi.number().valid(0, 1).optional(),
   type: Joi.string().valid("RETAIL", "HNI", "SME", "LARGE_SCALE").optional(),
   deviceToken: Joi.string().optional(),

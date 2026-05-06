@@ -13,6 +13,8 @@ export interface IUser extends Document {
   loyaltyPoints?: number;
   deviceToken?: string;
   email?: string;
+  profilePhoto?: string;
+  gender?: "MALE" | "FEMALE" | "OTHER" | null;
   createdAt?: Date;
   _id: mongoose.Types.ObjectId;
   updatedAt?: Date;
@@ -68,6 +70,16 @@ const userSchema = new Schema<IUser>(
     },
     email: {
       type: String,
+      unique: true,
+    },
+    profilePhoto: {
+      type: String,
+      default: "",
+    },
+    gender: {
+      type: String,
+      enum: ["MALE", "FEMALE", "OTHER"],
+      default: null,
     },
   },
   {

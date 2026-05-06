@@ -56,11 +56,12 @@ router.post("/user/verify-otp", otpController.verifyOtp);
 
 router.post("/user/refresh", authController.refresh);
 
-router.get("/user/profile/:id", authenticate, userController.getUserById);
+router.get("/user/profile", authenticate, userController.getUserById);
 
 router.put(
-  "/user/update/:id",
+  "/user/update",
   validateRequest(updateUserSchema),
+  authenticate,
   userController.updateUser,
 );
 
