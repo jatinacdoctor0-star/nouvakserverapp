@@ -1,7 +1,12 @@
 import { Types } from "mongoose";
 import { IOldBoilerDetail } from "../utils/oldBoiler";
 
-export type EnquirySubType = "OLD_BOILER" | "COPPER_PIPING" | "BOOKING" | "AMC";
+export type EnquirySubType =
+  | "OLD_BOILER"
+  | "COPPER_PIPING"
+  | "BOOKING"
+  | "AMC"
+  | "FREE_CONSULTATION";
 
 export interface IServiceItem {
   service_id: Types.ObjectId | string;

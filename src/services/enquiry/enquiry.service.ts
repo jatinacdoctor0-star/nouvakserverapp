@@ -302,20 +302,70 @@ export const createEnquiryService = async (
   }
 
   /* -------- NOTIFICATION -------- */
+  // const userData = await User.findById(user_id).select("deviceToken name");
+
+  // if (userData?.deviceToken) {
+  //   await sendPushNotification(
+  //     userData.deviceToken,
+  //     "Booking Created",
+  //     "Your service booking has been created successfully.",
+  //   );
+
+  //   await Notification.create({
+  //     userId: user_id,
+  //     title: "Booking Created",
+  //     text: "Your service booking has been created successfully.",
+  //   });
+  // }
+
+  /* -------- NOTIFICATION -------- */
+
   const userData = await User.findById(user_id).select("deviceToken name");
 
-  if (userData?.deviceToken) {
+  let notificationTitle = "";
+  let notificationText = "";
+
+  switch (subType) {
+    case "BOOKING":
+      notificationTitle = "Booking Created";
+      notificationText = "Your service booking has been created successfully.";
+      break;
+
+    case "AMC":
+      notificationTitle = "AMC Request Submitted";
+      notificationText = "Your AMC enquiry has been submitted successfully.";
+      break;
+
+    case "OLD_BOILER":
+      notificationTitle = "Old Boiler Request Submitted";
+      notificationText =
+        "Your old boiler enquiry has been submitted successfully.";
+      break;
+
+    case "FREE_CONSULTATION":
+      notificationTitle = "Consultation Requested";
+      notificationText = "Your free consultation request has been submitted.";
+      break;
+
+    default:
+      notificationTitle = "Enquiry Submitted";
+      notificationText = "Your enquiry has been submitted successfully.";
+  }
+
+  /* Save notification in DB */
+  await Notification.create({
+    userId: user_id,
+    title: notificationTitle,
+    text: notificationText,
+  });
+
+  /* Send push notification */
+  if (userData?.deviceToken && userData.deviceToken.trim() !== "") {
     await sendPushNotification(
       userData.deviceToken,
-      "Booking Created",
-      "Your service booking has been created successfully.",
+      notificationTitle,
+      notificationText,
     );
-
-    await Notification.create({
-      userId: user_id,
-      title: "Booking Created",
-      text: "Your service booking has been created successfully.",
-    });
   }
 
   return {
