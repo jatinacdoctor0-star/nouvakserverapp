@@ -11,6 +11,9 @@ import { OldBoilerEnquiryDetail } from "../../models/enquiry/oldBoiler.model";
 import Enquiry from "../../models/enquiry/enquiry.model";
 import { Booking } from "../../models/booking/booking.model";
 import Address from "../../models/user/address.model";
+import User from "../../models/user/user.model";
+// import { sendPushNotification } from "../../utils/notification";
+import { Notification } from "../../models/notification/notification.model";
 // const normalizeServiceType = (
 //   type?: string,
 // ): "Sterilization" | "Repair" | "Installation" => {
@@ -621,6 +624,29 @@ export const checkoutService = async (
   cart.quoteRequests = [];
   cart.isActive = false;
   await cart.save();
+
+  const user = await User.findById(userId);
+
+  if (user?.deviceToken && user.deviceToken.trim() !== "") {
+    let title = "";
+    let body = "";
+
+    if (result.booking) {
+      title = "Booking Confirmed";
+      body = "Your booking has been successfully created.";
+    } else {
+      title = "Request Submitted";
+      body = "Your enquiry has been submitted successfully.";
+    }
+
+    // await sendPushNotification(user.deviceToken, title, body);
+
+    await Notification.create({
+      userId: user._id,
+      title,
+      text: body,
+    });
+  }
 
   return result;
 };

@@ -2,8 +2,10 @@ import mongoose, { Schema, Document } from "mongoose";
 
 export interface INotification extends Document {
   userId: mongoose.Types.ObjectId;
+  title: string;
   text: string;
-  isChecked: number;
+  isChecked: boolean;
+  isDeleted: boolean;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -15,15 +17,17 @@ const notificationSchema = new Schema<INotification>(
       ref: "User",
       required: true,
     },
+    title: { type: String, default: "" },
     text: {
       type: String,
       default: "",
       trim: true,
     },
     isChecked: {
-      type: Number,
-      default: 0,
+      type: Boolean,
+      default: false,
     },
+    isDeleted: { type: Boolean, default: false },
   },
   {
     timestamps: true,
